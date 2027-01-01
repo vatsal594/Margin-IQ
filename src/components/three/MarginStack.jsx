@@ -30,6 +30,9 @@ const REST_TURN = 0.38; // each plate stands at a slight angle, showing its dept
 
 const CAP = { loss: "#e0442f", low: "#f0a51f", good: "#1c97d4", excellent: "#109b63" };
 
+// Written on the blocks: short forms, so they're as large as the face allows.
+const ACTION = { Registration: "Register", Renewal: "Renew", Transfer: "Transfer", Restore: "Restore" };
+
 const block = roundedPrism(SIZE, SIZE, 0.13);
 const plate = roundedPrism(OPERATIONS.length * STEP + 0.3, 2.05, 0.28);
 
@@ -137,6 +140,18 @@ function Block({ cell, x, colors, active, showValue, onHover, onPick }) {
           opacity={loss ? 0.42 : 1}
         />
       </mesh>
+      {showValue && (
+        <Label
+          text={ACTION[cell.op]}
+          color={colors.label}
+          width={0.77}
+          size={104}
+          // On the front of a priced block, or flat on the tile of an unpriced one.
+          position={status === "empty" ? [0, FLAT + 0.01, 0] : [0, COST_H * 0.45, SIZE / 2 + 0.008]}
+          rotation={[status === "empty" ? -Math.PI / 2 : 0, 0, 0]}
+          renderOrder={1}
+        />
+      )}
       {showValue && status !== "empty" && (
         <group ref={valueRef}>
           <Label
