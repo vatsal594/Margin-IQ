@@ -35,11 +35,11 @@ function Step({ T, n, title, time, children, last }) {
     <li className="relative pl-12 pb-8">
       {!last && (
         <span
-          className={`absolute left-[15px] top-9 bottom-0 w-px ${T.isDark ? "bg-zinc-800" : "bg-zinc-200"}`}
+          className={`absolute left-[15px] top-9 bottom-0 w-px ${T.isDark ? "bg-ink-800" : "bg-ink-200"}`}
           aria-hidden="true"
         />
       )}
-      <span className="absolute left-0 top-0 w-8 h-8 rounded-full bg-linear-to-br from-indigo-500 to-violet-600 text-white text-sm font-bold flex items-center justify-center shadow-md shadow-indigo-600/25">
+      <span className="absolute left-0 top-0 w-8 h-8 rounded-full bg-brand-600 text-white text-sm font-bold flex items-center justify-center shadow-md shadow-brand-600/25">
         {n}
       </span>
       <div className="flex flex-wrap items-baseline gap-x-2">
@@ -54,12 +54,12 @@ function Step({ T, n, title, time, children, last }) {
 // A light "screenshot" frame for the drawings, always light like SharePoint.
 function Mock({ title, children }) {
   return (
-    <div className="rounded-xl border border-zinc-300 bg-white text-zinc-800 overflow-hidden shadow-sm max-w-2xl">
-      <div className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-100 border-b border-zinc-200">
+    <div className="rounded-xl border border-ink-300 bg-white text-ink-800 overflow-hidden shadow-sm max-w-2xl">
+      <div className="flex items-center gap-1.5 px-3 py-1.5 bg-ink-100 border-b border-ink-200">
         <span className="w-2.5 h-2.5 rounded-full bg-red-400" />
         <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
         <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-        <span className="ml-2 text-[11px] text-zinc-500 truncate">{title}</span>
+        <span className="ml-2 text-[11px] text-ink-500 truncate">{title}</span>
       </div>
       <div className="p-3 text-[13px]">{children}</div>
     </div>
@@ -70,7 +70,7 @@ function Mock({ title, children }) {
 function Hot({ children, className = "" }) {
   return (
     <span className={`relative inline-flex ${className}`}>
-      <span className="absolute -inset-1 rounded-lg ring-2 ring-indigo-500 animate-pulse" aria-hidden="true" />
+      <span className="absolute -inset-1 rounded-lg ring-2 ring-brand-500 animate-pulse" aria-hidden="true" />
       <span className="relative">{children}</span>
     </span>
   );
@@ -78,12 +78,12 @@ function Hot({ children, className = "" }) {
 
 function Callout({ tone = "info", children }) {
   const styles = {
-    info: "border-indigo-500/25 bg-indigo-500/[0.07]",
+    info: "border-brand-500/25 bg-brand-500/[0.07]",
     warn: "border-amber-500/30 bg-amber-500/10",
     ok: "border-emerald-500/30 bg-emerald-500/10",
   };
   const Icon = tone === "warn" ? AlertTriangle : tone === "ok" ? CircleCheck : Check;
-  const color = tone === "warn" ? "text-amber-500" : tone === "ok" ? "text-emerald-500" : "text-indigo-500";
+  const color = tone === "warn" ? "text-amber-500" : tone === "ok" ? "text-emerald-500" : "text-brand-500";
   return (
     <div className={`rounded-xl border px-3.5 py-2.5 flex gap-2.5 ${styles[tone]}`}>
       <Icon size={16} className={`${color} shrink-0 mt-0.5`} />
@@ -94,7 +94,7 @@ function Callout({ tone = "info", children }) {
 
 function SpButton({ children, hot }) {
   const inner = (
-    <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-[12px] font-medium text-zinc-700">
+    <span className="inline-flex items-center gap-1.5 rounded-md border border-ink-300 bg-white px-2.5 py-1 text-[12px] font-medium text-ink-700">
       {children}
     </span>
   );
@@ -110,7 +110,7 @@ function SharePointToolbarMock() {
         <span className="w-7 h-7 rounded-md bg-fuchsia-600 text-white text-[11px] font-bold flex items-center justify-center">DP</span>
         <span className="font-semibold text-[15px]">APAC Domains PM</span>
       </div>
-      <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-zinc-200">
+      <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-ink-200">
         <span className="font-semibold text-[14px] mr-2 flex items-center gap-1">
           Documents <ChevronDown size={13} />
         </span>
@@ -119,11 +119,11 @@ function SharePointToolbarMock() {
             <ExternalLink size={12} /> Add shortcut to OneDrive <ChevronDown size={12} />
           </SpButton>
           {/* dropdown */}
-          <span className="absolute left-0 top-full mt-2 z-10 w-44 rounded-lg border border-zinc-200 bg-white shadow-lg py-1 text-[12px]">
-            <span className="flex items-center gap-2 px-3 py-1.5 text-zinc-500">
+          <span className="absolute left-0 top-full mt-2 z-10 w-44 rounded-lg border border-ink-200 bg-white shadow-lg py-1 text-[12px]">
+            <span className="flex items-center gap-2 px-3 py-1.5 text-ink-500">
               <Folder size={13} /> Shortcuts
             </span>
-            <span className="flex items-center gap-2 px-3 py-1.5 bg-indigo-50 text-indigo-700 font-semibold">
+            <span className="flex items-center gap-2 px-3 py-1.5 bg-brand-50 text-brand-700 font-semibold">
               <Folder size={13} /> My files
               <span className="ml-auto text-[10px] font-bold">← this</span>
             </span>
@@ -137,11 +137,11 @@ function SharePointToolbarMock() {
           ["Orderbox TLD Registry Pricing Data.xlsx", "Ankit Menon"],
           ["TLD Price Revisions - 2023 and 2024.xlsx", "Lynette Baya"],
         ].map(([name, who]) => (
-          <div key={name} className="flex items-center gap-2 py-1.5 border-b border-zinc-100 last:border-0">
-            <span className="w-4 h-4 rounded-full border border-zinc-300" aria-hidden="true" />
+          <div key={name} className="flex items-center gap-2 py-1.5 border-b border-ink-100 last:border-0">
+            <span className="w-4 h-4 rounded-full border border-ink-300" aria-hidden="true" />
             <FileSpreadsheet size={15} className="text-emerald-600" />
             <span className="flex-1 truncate">{name}</span>
-            <span className="text-[11px] text-zinc-500">{who}</span>
+            <span className="text-[11px] text-ink-500">{who}</span>
           </div>
         ))}
       </div>
@@ -152,15 +152,15 @@ function SharePointToolbarMock() {
 function WrongWayMock() {
   return (
     <Mock title="Don't do this">
-      <div className="flex items-center gap-2 py-1.5 px-2 rounded-md bg-zinc-100">
-        <span className="w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center">
+      <div className="flex items-center gap-2 py-1.5 px-2 rounded-md bg-ink-100">
+        <span className="w-4 h-4 rounded-full bg-brand-600 text-white flex items-center justify-center">
           <Check size={11} />
         </span>
         <FileSpreadsheet size={15} className="text-emerald-600" />
         <span className="flex-1 truncate">{COST_SHEET_FILE_NAME}</span>
         <CircleX size={16} className="text-red-500" />
       </div>
-      <p className="mt-2 text-[12px] text-zinc-600">
+      <p className="mt-2 text-[12px] text-ink-600">
         With the <b>file ticked</b>, "Add shortcut" only adds a link to that one file - it
         won't sync to your PC and Margin IQ can't read it.
       </p>
@@ -171,26 +171,26 @@ function WrongWayMock() {
 function ExplorerMock() {
   return (
     <Mock title="File Explorer">
-      <div className="flex flex-wrap items-center gap-1 text-[12px] text-zinc-600 pb-2 border-b border-zinc-200">
+      <div className="flex flex-wrap items-center gap-1 text-[12px] text-ink-600 pb-2 border-b border-ink-200">
         <Cloud size={13} className="text-sky-600" />
         OneDrive - Newfold Digital, Inc
         <ChevronRight size={12} />
-        <span className="font-semibold text-zinc-800">{SYNCED_FOLDER_NAME}</span>
+        <span className="font-semibold text-ink-800">{SYNCED_FOLDER_NAME}</span>
       </div>
       <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 text-[12px] pt-2">
-        <span className="text-zinc-400 text-[11px]">Name</span>
-        <span className="text-zinc-400 text-[11px]">Type</span>
-        <span className="text-zinc-400 text-[11px] text-right">Size</span>
+        <span className="text-ink-400 text-[11px]">Name</span>
+        <span className="text-ink-400 text-[11px]">Type</span>
+        <span className="text-ink-400 text-[11px] text-right">Size</span>
         <span className="flex items-center gap-1.5 font-medium py-1 bg-emerald-50 -mx-1 px-1 rounded">
           <FileSpreadsheet size={14} className="text-emerald-600" /> {COST_SHEET_FILE_NAME}
         </span>
         <span className="py-1 bg-emerald-50">Excel</span>
         <span className="py-1 text-right bg-emerald-50 -mx-1 px-1 rounded font-semibold">~145 KB</span>
-        <span className="flex items-center gap-1.5 py-1 text-zinc-500">
+        <span className="flex items-center gap-1.5 py-1 text-ink-500">
           <FileSpreadsheet size={14} className="text-emerald-600" /> TLD Price Revisions - 2023 and 2024.xlsx
         </span>
-        <span className="py-1 text-zinc-500">Excel</span>
-        <span className="py-1 text-right text-zinc-500">...</span>
+        <span className="py-1 text-ink-500">Excel</span>
+        <span className="py-1 text-right text-ink-500">...</span>
       </div>
     </Mock>
   );
@@ -199,22 +199,22 @@ function ExplorerMock() {
 function PermissionMock() {
   return (
     <Mock title="Your browser">
-      <div className="rounded-lg border border-zinc-200 shadow-md p-3 max-w-xs">
-        <div className="text-[12px] text-zinc-500">{APP_HOST} wants to</div>
+      <div className="rounded-lg border border-ink-200 shadow-md p-3 max-w-xs">
+        <div className="text-[12px] text-ink-500">{APP_HOST} wants to</div>
         <div className="flex items-center gap-1.5 font-semibold mt-0.5">
           <Lock size={13} /> View files
         </div>
         <div className="mt-3 flex flex-col gap-1.5 text-[12px]">
           <Hot className="w-full">
-            <span className="block w-full text-center rounded-full bg-indigo-600 text-white font-semibold py-1.5 px-3">
+            <span className="block w-full text-center rounded-full bg-brand-600 text-white font-semibold py-1.5 px-3">
               Allow on every visit
             </span>
           </Hot>
-          <span className="block text-center rounded-full border border-zinc-300 py-1.5">Allow this time</span>
-          <span className="block text-center rounded-full border border-zinc-300 py-1.5 text-zinc-500">Don't allow</span>
+          <span className="block text-center rounded-full border border-ink-300 py-1.5">Allow this time</span>
+          <span className="block text-center rounded-full border border-ink-300 py-1.5 text-ink-500">Don't allow</span>
         </div>
       </div>
-      <p className="mt-2 text-[12px] text-zinc-600">
+      <p className="mt-2 text-[12px] text-ink-600">
         Wording differs a little between Chrome and Edge. If you only see <b>View files</b> /
         <b> Allow</b>, click that.
       </p>
@@ -226,7 +226,7 @@ function DoneMock({ T }) {
   return (
     <div className={`rounded-xl border ${T.border} ${T.surface} p-3 max-w-xs`}>
       <div className="flex items-center gap-2 text-xs font-medium">
-        <Table2 size={13} className="text-indigo-500" /> Cost sheet
+        <Table2 size={13} className="text-brand-500" /> Cost sheet
         <span className="ml-auto w-2 h-2 rounded-full bg-emerald-500" />
       </div>
       <div className="mt-1 text-xs">597 TLDs · linked</div>

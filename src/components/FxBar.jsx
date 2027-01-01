@@ -41,11 +41,11 @@ export default function FxBar({ T, fx, currency, status, onOverride, onBuffer, o
 
   return (
     <div
-      className={`rounded-xl border border-indigo-500/20 ${T.isDark ? "bg-indigo-500/[0.06]" : "bg-indigo-50/60"} px-3.5 py-3 mb-4 flex flex-col gap-2`}
+      className={`rounded-xl border border-brand-500/20 ${T.isDark ? "bg-brand-500/[0.06]" : "bg-brand-50/60"} px-3.5 py-3 mb-4 flex flex-col gap-2`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
         <span className="flex items-center gap-1.5 font-medium">
-          <ArrowLeftRight size={14} className="text-indigo-500" /> Forex
+          <ArrowLeftRight size={14} className="text-brand-500" /> Forex
         </span>
 
         {!isUsd && (
@@ -107,7 +107,7 @@ export default function FxBar({ T, fx, currency, status, onOverride, onBuffer, o
         ) : fx?.override != null && !isUsd ? (
           <span>
             Your rate{ecb ? ` (${FX_SOURCE}: ${ecb} on ${fmtDate(fx.date)})` : ""} -{" "}
-            <button onClick={() => onOverride(null)} className="text-indigo-500 hover:underline">
+            <button onClick={() => onOverride(null)} className="text-brand-500 hover:underline">
               use the reference rate
             </button>
           </span>

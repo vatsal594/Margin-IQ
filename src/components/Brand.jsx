@@ -1,12 +1,8 @@
-import { useId } from "react";
 import { Mail } from "lucide-react";
 
 /* Logo and the author's links (shown in the sidebar and Settings > About). */
 
 export function LogoMark({ size = 36, className }) {
-  // Each logo needs its own gradient id: with a shared one, a hidden copy
-  // (e.g. the desktop sidebar on phones) leaves the visible logo blank.
-  const gradientId = `marginiq-logo-${useId().replace(/:/g, "")}`;
   return (
     <svg
       viewBox="0 0 32 32"
@@ -15,20 +11,7 @@ export function LogoMark({ size = 36, className }) {
       className={className}
       xmlns="http://www.w3.org/2000/svg"
     >
-      <defs>
-        <linearGradient
-          id={gradientId}
-          x1="0"
-          y1="0"
-          x2="32"
-          y2="32"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0" stopColor="#6366f1" />
-          <stop offset="1" stopColor="#7c3aed" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="7" fill={`url(#${gradientId})`} />
+      <rect width="32" height="32" rx="7" fill="#2449d8" />
       <path
         d="M7 22 L11.5 10 L16 17 L21 8 L25 22"
         fill="none"
@@ -105,7 +88,7 @@ export function SocialLinks({ T, size = 15, className = "" }) {
           rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
           title={label}
           aria-label={label}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center ${T.muted} ${T.hover} hover:text-indigo-500`}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center ${T.muted} ${T.hover} hover:text-brand-500`}
         >
           <Icon size={size} />
         </a>

@@ -6,6 +6,7 @@ A pricing and margin calculator for domain resellers. Build TLD pricing proposal
 
 - **One line per TLD** - each TLD shows Registration, Renewal, Transfer and Restore side by side, just like the client's quote. Type a price, or a margin like `20%` to have the price worked out from the cost; **Set margin** prices every cell at once.
 - **Forex for non-USD quotes (e.g. INR)** - USD costs from the cost sheet are converted at the European Central Bank reference rate (fetched automatically, or type your own) plus a forex buffer (default 2%). Each converted cost shows its USD value underneath and profit shows its USD equivalent; the rate is saved with the proposal, and the client's quote shows the local currency only.
+- **3D margin view** - every price as a block: cost at a fixed height with your margin as the coloured cap. Click a block to edit its price, or hide the view for more grid space.
 - **Live margin calculation** — enter cost and sell price per TLD/operation (Registration, Renewal, Transfer, Restore) and see margin ₹/%, health status, and totals update instantly.
 - **Business units** - ResellerClub Global / India / Spain / China / UK / Turkey / Indonesia / Brazil and LogicBoxes Global / IN. The unit sets the quote currency (USD, INR, EUR, CNY, GBP, TRY, IDR, BRL) and is the name on the client's PDF and Excel.
 - **Client-safe exports** — PDF and Excel outputs show pricing only. Cost, margin, and margin % never appear in exported documents; they stay in-app for internal use.
@@ -22,6 +23,7 @@ New to the app? Open **Guide** in the sidebar for a step-by-step walkthrough.
 
 - [React 19](https://react.dev/) + [Vite 8](https://vite.dev/)
 - [Tailwind CSS v4](https://tailwindcss.com/) (via `@tailwindcss/vite`)
+- [three.js](https://github.com/mrdoob/three.js) + [react-three-fiber](https://github.com/pmndrs/react-three-fiber) for the 3D margin view (loaded only when shown)
 - [lucide-react](https://lucide.dev/) for icons
 - [SheetJS (xlsx)](https://sheetjs.com/) for Excel import/export
 - PDF export via the browser's native print-to-PDF (no external PDF library)

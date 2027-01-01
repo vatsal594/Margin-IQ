@@ -1,4 +1,5 @@
-import { AlertTriangle, TrendingUp } from "lucide-react";
+import { AlertTriangle, Box } from "lucide-react";
+import Stage3D from "./Stage3D.jsx";
 import { HEALTH } from "../lib/pricing.js";
 import { fmtMoney, fmtPct } from "../lib/format.js";
 
@@ -18,7 +19,7 @@ function HealthBar({ T, summary }) {
     <div className="min-w-0">
       <div
         className={`flex h-2 gap-0.5 rounded-full overflow-hidden ${
-          total ? "" : T.isDark ? "bg-zinc-800" : "bg-zinc-200"
+          total ? "" : T.isDark ? "bg-ink-800" : "bg-ink-200"
         }`}
       >
         {total > 0 &&
@@ -46,89 +47,130 @@ function HealthBar({ T, summary }) {
   );
 }
 
+// Clicking a block jumps to that price in the grid.
+function focusPrice({ tld, op }) {
+  const input = [...document.querySelectorAll("input[data-price]")].find(
+    (el) => el.getAttribute("aria-label") === `${tld} ${op} selling price`,
+  );
+  input?.scrollIntoView({ block: "center" });
+  input?.focus({ preventScroll: true });
+  input?.select();
+}
+
 /**
- * A slim strip of headline numbers above the grid, so the pricing grid can
- * use the full width of the page.
+ * The quote at a glance: headline figures, and beside them the live 3D view
+ * of every price (cost slab + margin cap). Hiding the 3D view folds this
+ * into a single slim row so the grid gets the height back.
  */
-export function SummaryPanel({ T, summary, currency, thresholds, usdRate }) {
+export function SummaryPanel({
+  T,
+  summary,
+  currency,
+  thresholds,
+  usdRate,
+  groups,
+  show3d,
+  setShow3d,
+}) {
   const showUsd = currency.code !== "USD" && usdRate > 0;
-  const loss = summary.totalMargin < 0;
-  const label = `text-[10px] font-semibold uppercase tracking-wider ${T.faint}`;
+  const tone = marginTone(summary, thresholds);
+  // Nothing to model until there's a price, so a blank quote stays compact.
+  const hasPrices = summary.pricedCount > 0;
+  const open = show3d && hasPrices;
+  const label = `text-xs ${T.muted}`;
+
+  const profit = (
+    <div className="min-w-0">
+      <div className={label}>Estimated profit</div>
+      <div
+        className={`font-display font-bold font-mono-num leading-tight truncate ${
+          open ? "text-4xl" : "text-2xl"
+        } ${summary.totalMargin < 0 ? "text-red-500" : ""}`}
+      >
+        {fmtMoney(summary.totalMargin, currency.symbol)}
+      </div>
+      {showUsd && (
+        <div
+          className={`text-xs font-mono-num ${T.muted}`}
+          title="At the proposal's exchange rate, without the forex buffer"
+        >
+          About {fmtMoney(summary.totalMargin / usdRate, "$")} USD
+        </div>
+      )}
+    </div>
+  );
+  const stats = (
+    <dl className="flex flex-wrap gap-x-7 gap-y-2">
+      {[
+        ["Overall margin", summary.pricedCount ? fmtPct(summary.blendedPct) : "-", tone],
+        ["Lowest", summary.pricedCount ? fmtPct(summary.lowestPct) : "-", ""],
+        ["Prices set", `${summary.pricedCount} of ${summary.cellCount}`, ""],
+      ].map(([name, value, cls]) => (
+        <div key={name}>
+          <dt className={label}>{name}</dt>
+          <dd className={`text-lg font-semibold font-mono-num ${cls}`}>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  const toggle = hasPrices && (
+    <button
+      onClick={() => setShow3d((v) => !v)}
+      aria-pressed={open}
+      className={`${T.btn} text-xs px-2.5 py-1.5 shrink-0`}
+    >
+      <Box size={13} /> {open ? "Hide 3D view" : "Show 3D view"}
+    </button>
+  );
+
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-2 lg:grid-cols-[minmax(200px,1.1fr)_minmax(150px,0.8fr)_minmax(240px,1.6fr)_minmax(120px,0.6fr)] gap-3">
-        {/* profit */}
-        <div
-          className={`relative overflow-hidden rounded-2xl px-4 py-3 text-white shadow-md col-span-2 lg:col-span-1 ${
-            loss
-              ? "bg-linear-to-br from-red-500 to-rose-700 shadow-red-600/20"
-              : "bg-linear-to-br from-indigo-500 via-indigo-600 to-violet-700 shadow-indigo-600/20"
-          }`}
-        >
-          <div className="absolute -right-6 -top-10 w-28 h-28 rounded-full bg-white/10" />
-          <div className="relative flex items-end justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-white/80">
-                <TrendingUp size={12} /> Estimated profit
-              </div>
-              <div className="text-2xl font-display font-bold font-mono-num tracking-tight truncate">
-                {fmtMoney(summary.totalMargin, currency.symbol)}
-              </div>
+      {open ? (
+        <div className={`${T.card} overflow-hidden grid grid-cols-1 lg:grid-cols-[minmax(300px,1fr)_2.2fr]`}>
+          <div className="p-5 flex flex-col justify-between gap-4">
+            {profit}
+            {stats}
+            <HealthBar T={T} summary={summary} />
+          </div>
+          <div className={`relative min-w-0 ${T.surfaceAlt}`}>
+            <Stage3D
+              T={T}
+              groups={groups}
+              currency={currency}
+              onPick={focusPrice}
+              className="h-44 lg:h-52"
+            />
+            <div className="flex items-center justify-between gap-3 px-4 pb-3">
+              <p className={`text-xs ${T.muted}`}>
+                Each group is a TLD: registration, renewal, transfer, restore. Grey is cost, the cap is margin. Click a block to edit it, drag to turn.
+              </p>
+              {toggle}
             </div>
-            {showUsd && (
-              <div
-                className="text-[11px] font-mono-num text-white/75 text-right shrink-0"
-                title="At the proposal's exchange rate, without the forex buffer"
-              >
-                ≈ {fmtMoney(summary.totalMargin / usdRate, "$")}
-                <div className="text-white/60">USD</div>
-              </div>
-            )}
           </div>
         </div>
-
-        {/* margin */}
-        <div className={`${T.card} px-4 py-3`}>
-          <div className={label} title="Total profit / total of all prices set">Overall margin</div>
-          <div className={`text-2xl font-display font-bold font-mono-num ${marginTone(summary, thresholds)}`}>
-            {summary.pricedCount ? fmtPct(summary.blendedPct) : "-"}
+      ) : (
+        <div className={`${T.card} px-5 py-3 flex flex-wrap items-center gap-x-9 gap-y-3`}>
+          {profit}
+          {stats}
+          <div className="flex-1 min-w-[240px]">
+            <HealthBar T={T} summary={summary} />
           </div>
-          <div className={`text-[11px] ${T.muted}`}>
-            Lowest {summary.pricedCount ? fmtPct(summary.lowestPct) : "-"}
-          </div>
+          {toggle}
         </div>
-
-        {/* health */}
-        <div className={`${T.card} px-4 py-3 col-span-2 lg:col-span-1 order-last lg:order-none flex flex-col justify-center`}>
-          <div className={`${label} mb-2`}>Margin health</div>
-          <HealthBar T={T} summary={summary} />
-        </div>
-
-        {/* coverage */}
-        <div className={`${T.card} px-4 py-3`}>
-          <div className={label}>Prices set</div>
-          <div className="text-2xl font-display font-bold font-mono-num">
-            {summary.pricedCount}
-            <span className={`text-sm font-medium ${T.muted}`}>/{summary.cellCount}</span>
-          </div>
-          <div className={`text-[11px] ${T.muted}`}>
-            {summary.tldCount} TLD{summary.tldCount === 1 ? "" : "s"} · {fmtMoney(summary.totalRevenue, currency.symbol)}
-          </div>
-        </div>
-      </div>
+      )}
 
       {(summary.negativeCount > 0 || summary.duplicates.length > 0) && (
         <div className="flex flex-wrap gap-2">
           {summary.negativeCount > 0 && (
-            <div className="rounded-lg border border-red-500/30 bg-red-500/10 text-red-500 text-xs px-3 py-1.5 flex items-center gap-1.5 animate-rise">
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 text-red-500 text-xs px-3 py-1.5 flex items-center gap-1.5">
               <AlertTriangle size={13} /> {summary.negativeCount} price
               {summary.negativeCount > 1 ? "s" : ""} below cost
             </div>
           )}
           {summary.duplicates.length > 0 && (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-500 text-xs px-3 py-1.5 flex items-center gap-1.5 animate-rise">
-              <AlertTriangle size={13} /> {summary.duplicates.join(", ")} listed more than once - exports
-              keep only the last price
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-500 text-xs px-3 py-1.5 flex items-center gap-1.5">
+              <AlertTriangle size={13} /> {summary.duplicates.join(", ")} listed more than once. Exports
+              keep only the last price.
             </div>
           )}
         </div>
@@ -143,7 +185,7 @@ export function SummaryBar({ T, summary, currency, thresholds }) {
   return (
     <div
       className={`no-print md:hidden fixed inset-x-0 bottom-0 z-40 border-t ${T.border} ${
-        T.isDark ? "bg-zinc-900/95" : "bg-white/95"
+        T.isDark ? "bg-ink-900/95" : "bg-white/95"
       } backdrop-blur px-4 py-2.5 flex items-center justify-between gap-3`}
     >
       <div>

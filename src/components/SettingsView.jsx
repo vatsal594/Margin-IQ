@@ -68,7 +68,6 @@ export default function SettingsView({
   return (
     <div className="max-w-5xl">
       <div className="mb-6">
-        <div className={`text-[11px] font-semibold uppercase tracking-wider ${T.faint}`}>Workspace</div>
         <h1 className="font-display font-bold text-2xl">Settings</h1>
         <p className={`text-sm ${T.muted}`}>Saved in this browser only.</p>
       </div>
@@ -116,8 +115,8 @@ export default function SettingsView({
         )}
 
         {!linkedFile && (
-          <div className={`rounded-xl border border-indigo-500/20 ${T.isDark ? "bg-indigo-500/[0.07]" : "bg-indigo-50/70"} p-3 flex flex-wrap items-center gap-3 text-sm`}>
-            <BookOpen size={16} className="text-indigo-500 shrink-0" />
+          <div className={`rounded-xl border border-brand-500/20 ${T.isDark ? "bg-brand-500/[0.07]" : "bg-brand-50/70"} p-3 flex flex-wrap items-center gap-3 text-sm`}>
+            <BookOpen size={16} className="text-brand-500 shrink-0" />
             <span className="flex-1 min-w-[180px]">
               First time? The guide walks you through it click by click (about 5 minutes).
             </span>
@@ -286,16 +285,16 @@ export default function SettingsView({
               onClick={() => setIsDark(dark)}
               aria-pressed={isDark === dark}
               className={`rounded-xl border p-3 text-left transition ${
-                isDark === dark ? "border-indigo-500 ring-4 ring-indigo-500/15" : `${T.border} ${T.hover}`
+                isDark === dark ? "border-brand-500 ring-4 ring-brand-500/15" : `${T.border} ${T.hover}`
               }`}
             >
               <div
                 className={`h-14 rounded-lg mb-2 border ${
-                  dark ? "bg-zinc-900 border-zinc-700" : "bg-zinc-50 border-zinc-200"
+                  dark ? "bg-ink-900 border-ink-700" : "bg-ink-50 border-ink-200"
                 } p-2 flex flex-col gap-1`}
               >
-                <div className={`h-2 w-1/2 rounded ${dark ? "bg-zinc-700" : "bg-zinc-300"}`} />
-                <div className="h-2 w-1/3 rounded bg-indigo-500" />
+                <div className={`h-2 w-1/2 rounded ${dark ? "bg-ink-700" : "bg-ink-300"}`} />
+                <div className="h-2 w-1/3 rounded bg-brand-500" />
               </div>
               <div className="flex items-center gap-1.5 text-sm font-medium">
                 <Icon size={14} /> {label}

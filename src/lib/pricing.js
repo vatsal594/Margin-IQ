@@ -35,8 +35,8 @@ export const HEALTH = {
   },
   empty: {
     label: "No price",
-    pill: "text-slate-400 bg-slate-500/5 border-slate-500/20",
-    bar: "bg-slate-400",
+    pill: "text-ink-400 bg-ink-500/5 border-ink-500/20",
+    bar: "bg-ink-400",
   },
 };
 

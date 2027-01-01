@@ -81,7 +81,7 @@ function BulkMarginButton({ T, onApply }) {
                   name="bulk-mode"
                   checked={mode === value}
                   onChange={() => setMode(value)}
-                  className="accent-indigo-600"
+                  className="accent-brand-600"
                 />
                 {label}
               </label>
@@ -93,7 +93,7 @@ function BulkMarginButton({ T, onApply }) {
           </p>
           <button
             onClick={apply}
-            className="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium"
+            className="w-full py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-sm font-medium"
           >
             Apply
           </button>
@@ -187,7 +187,7 @@ function OpCell({ T, row, op, currency, onCellChange, onPriceCommit, onUseSheetC
           value={row.cost}
           placeholder="0.00"
           onChange={(e) => onCellChange(row.id, "cost", e.target.value)}
-          className={`w-16 bg-transparent border-b border-dashed ${T.border} text-right font-mono-num focus:outline-none focus:border-indigo-500`}
+          className={`w-16 bg-transparent border-b border-dashed ${T.border} text-right font-mono-num focus:outline-none focus:border-brand-500`}
         />
         {row.costSource === "sheet" && (
           <span
@@ -209,7 +209,7 @@ function OpCell({ T, row, op, currency, onCellChange, onPriceCommit, onUseSheetC
         </span>
       )}
       {preview !== null ? (
-        <span className="text-[11px] text-right text-indigo-500">
+        <span className="text-[11px] text-right text-brand-500">
           = {fmtMoney(preview, currency.symbol)} at {target}%
         </span>
       ) : sheet && sheet.value === null && row.cost === "" ? (
@@ -219,7 +219,7 @@ function OpCell({ T, row, op, currency, onCellChange, onPriceCommit, onUseSheetC
       ) : sheet && sheet.value !== null && row.costSource !== "sheet" && parseFloat(row.cost) !== sheet.value ? (
         <button
           onClick={() => onUseSheetCost(row.id)}
-          className="text-[11px] text-right text-indigo-500 hover:underline"
+          className="text-[11px] text-right text-brand-500 hover:underline"
           title="Replace with the cost from the sheet"
         >
           Sheet cost {fmtMoney(sheet.value, currency.symbol)} - use
@@ -361,7 +361,7 @@ export default function PricingGrid(props) {
       ) : (
         <div ref={gridRef}>
           <div
-            className={`hidden md:grid ${GRID_COLS} gap-3 px-3 py-2 rounded-lg text-[10px] uppercase tracking-wider font-semibold ${T.faint} ${T.surfaceAlt}`}
+            className={`hidden md:grid ${GRID_COLS} gap-3 px-3 py-2 rounded-lg text-[11px] font-medium ${T.faint} ${T.surfaceAlt}`}
           >
             <div>TLD</div>
             {OPERATIONS.map((op) => (
@@ -382,7 +382,7 @@ export default function PricingGrid(props) {
                 key={g.id}
                 data-group={g.id}
                 className={`relative grid grid-cols-2 ${GRID_COLS} gap-x-3 gap-y-3 px-3 py-3.5 border-b ${T.border} last:border-0 rounded-lg transition-colors ${
-                  T.isDark ? "hover:bg-zinc-800/30" : "hover:bg-zinc-50"
+                  T.isDark ? "hover:bg-ink-800/30" : "hover:bg-ink-50"
                 }`}
               >
                 <div className="col-span-2 md:col-span-1 flex items-start gap-2 pr-10 md:pr-0">
@@ -427,7 +427,7 @@ export default function PricingGrid(props) {
                       </div>
                     )}
                     {notInSheet && (
-                      <div className="mt-1 text-[11px] text-slate-400">Not in cost sheet</div>
+                      <div className="mt-1 text-[11px] text-ink-400">Not in cost sheet</div>
                     )}
                   </div>
                 </div>

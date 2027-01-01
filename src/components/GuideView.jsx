@@ -1,7 +1,6 @@
 import {
   ArrowLeftRight,
   ArrowRight,
-  BookOpen,
   Building2,
   CheckCircle2,
   Download,
@@ -20,7 +19,8 @@ import {
 import { useEffect } from "react";
 import CostSheetSetup from "./CostSheetSetup.jsx";
 import { BUSINESS_UNITS } from "../lib/businessUnits.js";
-import { HEALTH } from "../lib/pricing.js";
+import Stage3D from "./Stage3D.jsx";
+import { DEFAULT_THRESHOLDS, HEALTH, OPERATIONS, calcRow, groupRows } from "../lib/pricing.js";
 import { APP_HOST, APP_URL } from "../lib/links.js";
 
 /* ---------------------------------------------------------------------- */
@@ -40,13 +40,29 @@ const SECTIONS = [
   { id: "faq", label: "Troubleshooting", icon: HelpCircle },
 ];
 
+/* ---------- example quote for the 3D view ---------- */
+
+const DEMO_CURRENCY = { code: "USD", symbol: "$" };
+const DEMO_GROUPS = groupRows(
+  [
+    [".com", [10.46, 12.99], [10.46, 14.99], [10.46, 11.49], [50.46, 69]],
+    [".net", [12.41, 15.99], [12.41, 16.99], [12.41, 11.2], [51.42, 75]],
+    [".io", [45.7, 59], [45.7, 79], [45.7, 52], [90.7, 99]],
+  ].flatMap(([tld, ...pairs]) =>
+    pairs.map(([cost, price], i) => {
+      const row = { id: `${tld}${i}`, group: tld, tld, operation: OPERATIONS[i], cost, price };
+      return { ...row, ...calcRow(row, DEFAULT_THRESHOLDS) };
+    }),
+  ),
+);
+
 /* ---------- small building blocks ---------- */
 
 function Kbd({ T, children }) {
   return (
     <kbd
       className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-sans font-medium ${
-        T.isDark ? "border-zinc-700 bg-zinc-800 text-zinc-200" : "border-zinc-300 bg-white text-zinc-700"
+        T.isDark ? "border-ink-700 bg-ink-800 text-ink-200" : "border-ink-300 bg-white text-ink-700"
       } shadow-[0_1px_0_rgba(0,0,0,0.08)]`}
     >
       {children}
@@ -65,7 +81,7 @@ function Section({ T, id, icon: Icon, title, intro, children }) {
   return (
     <section id={id} className="scroll-mt-24">
       <div className="flex items-center gap-2.5 mb-1">
-        <span className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
+        <span className="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-500 flex items-center justify-center">
           <Icon size={16} />
         </span>
         <h2 className="font-display font-bold text-xl">{title}</h2>
@@ -83,11 +99,11 @@ function Card({ T, children, className = "" }) {
 function Tip({ T, children }) {
   return (
     <div
-      className={`rounded-xl border border-indigo-500/20 ${
-        T.isDark ? "bg-indigo-500/[0.07]" : "bg-indigo-50/70"
+      className={`rounded-xl border border-brand-500/20 ${
+        T.isDark ? "bg-brand-500/[0.07]" : "bg-brand-50/70"
       } px-4 py-3 text-sm flex gap-2.5`}
     >
-      <Sparkles size={15} className="text-indigo-500 shrink-0 mt-0.5" />
+      <Sparkles size={15} className="text-brand-500 shrink-0 mt-0.5" />
       <div>{children}</div>
     </div>
   );
@@ -98,7 +114,7 @@ function Steps({ T, steps }) {
     <ol className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
       {steps.map(([title, body], i) => (
         <li key={title} className={`${T.card} p-4 flex gap-3`}>
-          <span className="w-7 h-7 shrink-0 rounded-full bg-linear-to-br from-indigo-500 to-violet-600 text-white text-xs font-bold flex items-center justify-center">
+          <span className="w-7 h-7 shrink-0 rounded-full bg-brand-600 text-white text-xs font-bold flex items-center justify-center">
             {i + 1}
           </span>
           <div className="min-w-0">
@@ -130,7 +146,7 @@ function CellPreview({ T }) {
   return (
     <div className={`rounded-xl ${T.surfaceAlt} p-4 flex flex-wrap items-start gap-6`}>
       <div className="w-44 flex flex-col gap-1">
-        <span className={`text-[10px] font-semibold uppercase tracking-wider ${T.faint}`}>Registration</span>
+        <span className={`text-[11px] font-medium ${T.faint}`}>Registration</span>
         <div className={`rounded-lg border px-2.5 py-2 text-sm font-medium text-right font-mono-num ${T.input}`}>12.99</div>
         <div className={`flex items-center justify-end gap-1 text-[11px] ${T.faint}`}>
           cost <span className="font-mono-num">10.46</span>
@@ -172,7 +188,7 @@ export default function GuideView({ T, setView, onNew, section }) {
       {/* contents */}
       <nav className="hidden xl:block w-56 shrink-0" aria-label="Guide contents">
         <div className="sticky top-6 flex flex-col gap-0.5">
-          <div className={`text-[11px] font-semibold uppercase tracking-wider ${T.faint} px-3 mb-2`}>On this page</div>
+          <div className={`text-[11px] font-semibold ${T.faint} px-3 mb-2`}>On this page</div>
           {SECTIONS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -186,36 +202,31 @@ export default function GuideView({ T, setView, onNew, section }) {
       </nav>
 
       <div className="flex-1 min-w-0 max-w-5xl flex flex-col gap-10 pb-10">
-        {/* hero */}
-        <div className="relative overflow-hidden rounded-2xl p-6 sm:p-8 text-white bg-linear-to-br from-indigo-500 via-indigo-600 to-violet-700 shadow-lg shadow-indigo-600/20">
-          <div className="absolute -right-10 -top-16 w-56 h-56 rounded-full bg-white/10" />
-          <div className="absolute right-24 -bottom-20 w-40 h-40 rounded-full bg-white/5" />
-          <div className="relative max-w-2xl">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/80">
-              <BookOpen size={14} /> Guide
-            </div>
-            <h1 className="mt-2 font-display font-extrabold text-2xl sm:text-3xl leading-tight">
+        {/* opening: what the tool does, next to what it shows you */}
+        <div className={`${T.card} grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] overflow-hidden`}>
+          <div className="p-6 sm:p-8 self-center">
+            <h1 className="font-display font-bold text-3xl sm:text-4xl leading-[1.1]">
               How to use Margin IQ
             </h1>
-            <p className="mt-2 text-sm sm:text-base text-white/85">
-              Build a TLD pricing quote for a reseller in a few minutes: costs fill in from the
-              registry cost sheet, you set the prices, Margin IQ shows your margin, and you send a
-              client-ready PDF that never shows your costs.
+            <p className={`mt-3 text-[15px] leading-relaxed ${T.muted}`}>
+              Costs fill in from the registry cost sheet, you set the prices, and Margin IQ shows
+              what you make on each one. The client gets a PDF with prices only.
             </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <button
-                onClick={onNew}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white text-indigo-700 px-4 py-2 text-sm font-semibold hover:bg-indigo-50 transition"
-              >
-                Start a proposal <ArrowRight size={15} />
+            <div className="mt-6 flex flex-wrap gap-2">
+              <button onClick={onNew} className={`${T.btnPrimary} text-sm px-4 py-2`}>
+                Start a proposal
               </button>
-              <button
-                onClick={() => go("cost-sheet")}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 hover:bg-white/25 px-4 py-2 text-sm font-semibold transition"
-              >
-                <Table2 size={15} /> Set up the cost sheet
+              <button onClick={() => go("cost-sheet")} className={`${T.btn} text-sm px-4 py-2`}>
+                Set up the cost sheet
               </button>
             </div>
+          </div>
+          <div className={`min-w-0 ${T.surfaceAlt}`}>
+            <Stage3D T={T} groups={DEMO_GROUPS} currency={DEMO_CURRENCY} className="h-52 lg:h-60" />
+            <p className={`px-5 pb-4 text-xs ${T.muted}`}>
+              An example quote. Grey is the registry cost, the coloured cap is your margin, and the
+              red gap is a price set below cost.
+            </p>
           </div>
         </div>
 
@@ -232,7 +243,7 @@ export default function GuideView({ T, setView, onNew, section }) {
           <Steps
             T={T}
             steps={[
-              ["Link the cost sheet (once)", <>Follow <button onClick={() => go("cost-sheet")} className="text-indigo-500 font-medium hover:underline">the 5-minute setup</button> below so costs fill in by themselves.</>],
+              ["Link the cost sheet (once)", <>Follow <button onClick={() => go("cost-sheet")} className="text-brand-500 font-medium hover:underline">the 5-minute setup</button> below so costs fill in by themselves.</>],
               ["Start a proposal", <>Click <Ui T={T}>New proposal</Ui>, then fill in the reseller name and pick the <b>business unit</b> - it sets the currency.</>],
               ["Add TLDs", <>Type a TLD such as <code>.com</code>. Its Registration, Renewal, Transfer and Restore costs fill in from the sheet.</>],
               ["Set your prices", <>Type a price, or a margin like <code>20%</code>, in each cell - or use <Ui T={T}>Set margin</Ui> to price everything at once.</>],
@@ -299,7 +310,7 @@ export default function GuideView({ T, setView, onNew, section }) {
         >
           <Card T={T} className="p-0 overflow-hidden">
             <table className="w-full text-sm">
-              <thead className={`${T.surfaceAlt} text-[11px] uppercase tracking-wider ${T.faint}`}>
+              <thead className={`${T.surfaceAlt} text-[11px] ${T.faint}`}>
                 <tr>
                   <th className="text-left font-semibold px-5 py-2.5">Business unit</th>
                   <th className="text-left font-semibold px-5 py-2.5">Quote currency</th>
@@ -372,6 +383,19 @@ export default function GuideView({ T, setView, onNew, section }) {
               </Card>
             ))}
           </div>
+          <Card T={T}>
+            <div className="font-semibold mb-2">The 3D view</div>
+            <List
+              T={T}
+              items={[
+                <>It appears above the grid once you set a price. Each TLD is a group of four blocks: registration, renewal, transfer and restore.</>,
+                <>The grey part is your cost, always drawn at the same height. The coloured cap is your margin, so a taller cap means a bigger markup.</>,
+                <>A see-through red gap means the price is below cost.</>,
+                <>Point at a block for its figures, click it to edit that price, or drag to turn the blocks.</>,
+                <><Ui T={T}>Hide 3D view</Ui> gives the space back to the grid. Margin IQ remembers your choice.</>,
+              ]}
+            />
+          </Card>
           <Tip T={T}>
             Change the thresholds in <Ui T={T}>Settings</Ui> → Margin health. The strip above the grid shows
             estimated profit, overall margin (total profit ÷ total of prices), the lowest margin and how many
@@ -455,7 +479,7 @@ export default function GuideView({ T, setView, onNew, section }) {
               items={[
                 <>Proposals, settings and the cost sheet are stored <b>only in this browser</b> on this computer - nothing is sent to a server.</>,
                 <>The cost sheet is never uploaded or put into exports. The only thing Margin IQ fetches from the internet is the daily exchange-rate table.</>,
-                <>Always open Margin IQ at{" "}<a href={APP_URL} className="text-indigo-500 font-medium hover:underline">{APP_HOST}</a>{" "}and bookmark it. Your proposals and cost-sheet link are kept per browser, so using a different browser, PC or web address starts you with an empty Margin IQ.</>,
+                <>Always open Margin IQ at{" "}<a href={APP_URL} className="text-brand-500 font-medium hover:underline">{APP_HOST}</a>{" "}and bookmark it. Your proposals and cost-sheet link are kept per browser, so using a different browser, PC or web address starts you with an empty Margin IQ.</>,
                 <>Clearing your browser's site data (cookies and site data) removes your saved proposals and the cost-sheet link.</>,
               ]}
             />
