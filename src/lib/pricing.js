@@ -11,6 +11,7 @@ import { conversionRate } from "./fx.js";
 export const OPERATIONS = ["Registration", "Renewal", "Transfer", "Restore"];
 
 export const DEFAULT_THRESHOLDS = { low: 15, excellent: 35 };
+export const DEFAULT_MIN_MARGIN = 10; // %; null turns the check off
 
 export const HEALTH = {
   excellent: {
@@ -115,6 +116,21 @@ export function priceForMargin(cost, pct) {
   const c = parseFloat(cost);
   if (!(c > 0) || !Number.isFinite(pct) || pct >= 100) return null;
   return Math.round((c / (1 - pct / 100)) * 100) / 100;
+}
+
+/**
+ * Whether a calculated row is under the minimum margin. A price passes if it
+ * shows as the minimum (one decimal) or is what priceForMargin gives for it,
+ * so a price raised to 10% never fails on a rounded cent. A price without a
+ * cost can't be judged.
+ */
+export function isBelowMinimum(row, minMargin) {
+  if (minMargin === null || row.status === "empty" || !row.tld.trim()) return false;
+  if (!(parseFloat(row.cost) > 0)) return false;
+  return (
+    Math.round(row.marginPct * 10) / 10 < minMargin &&
+    parseFloat(row.price) < priceForMargin(row.cost, minMargin)
+  );
 }
 
 /** "20%" or "20 %" -> 20; anything else -> null. */

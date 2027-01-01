@@ -9,6 +9,9 @@ A pricing and margin calculator for domain resellers. Build TLD pricing proposal
 - **3D margin view** - every price as a block: cost at a fixed height with your margin as the coloured cap. Click a block to edit its price, enlarge it to see every percentage, or hide it for more grid space. New proposals open with 3D TLD tiles: click one to add it.
 - **Live margin calculation** — enter cost and sell price per TLD/operation (Registration, Renewal, Transfer, Restore) and see margin ₹/%, health status, and totals update instantly.
 - **Business units** - ResellerClub Global / India / Spain / China / UK / Turkey / Indonesia / Brazil and LogicBoxes Global / IN. The unit sets the quote currency (USD, INR, EUR, CNY, GBP, TRY, IDR, BRL) and is the name on the client's PDF and Excel.
+- **Minimum margin** - prices under your minimum (10% by default) have to be raised, or given a reason, before a quote can be exported.
+- **Price rounding** - move every price to an ending like .99, or 49/99 for rupees, with the effect on profit shown first.
+- **Backup and restore** - download proposals and setup as one file, restore it on another computer, or share just the setup with teammates.
 - **Client-safe exports** — PDF and Excel outputs show pricing only. Cost, margin, and margin % never appear in exported documents; they stay in-app for internal use.
 - **Registry cost sheet auto-fill** - load the product team's TLD registry pricing workbook in Settings; picking a TLD and operation then fills its cost (registry fee + ICANN fee) automatically. Costs in a different currency from the proposal are flagged instead of filled, and costs you type yourself are never overwritten.
 - **Margin simulator** — quickly test "what if I priced this at X" for any row without editing the live proposal.

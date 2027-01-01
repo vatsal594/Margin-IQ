@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 import {
+  Download,
+  Upload,
   ArrowRight,
   Building2,
   CalendarDays,
@@ -60,6 +62,9 @@ export default function HistoryView({
   cloneDraft,
   deleteDraft,
   onNew,
+  lastBackup,
+  onBackup,
+  onRestore,
 }) {
   const filtersActive = historyQuery || historyFrom || historyTo || unitFilter;
   const clearFilters = () => {
@@ -87,9 +92,23 @@ export default function HistoryView({
                 : `${totalCount} saved proposal${totalCount === 1 ? "" : "s"}`}
           </p>
         </div>
-        <button onClick={onNew} className={`${T.btnPrimary} text-sm px-4 py-2`}>
-          <FileText size={15} /> New proposal
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={onRestore} className={`${T.btn} text-sm px-3.5 py-2`}>
+            <Upload size={14} /> Restore
+          </button>
+          {totalCount > 0 && (
+            <button
+              onClick={onBackup}
+              className={`${T.btn} text-sm px-3.5 py-2`}
+              title={`Last backup: ${lastBackup ? fmtDate(lastBackup) : "never"}`}
+            >
+              <Download size={14} /> Back up
+            </button>
+          )}
+          <button onClick={onNew} className={`${T.btnPrimary} text-sm px-4 py-2`}>
+            <FileText size={15} /> New proposal
+          </button>
+        </div>
       </div>
 
       {totalCount > 0 && (
@@ -213,6 +232,12 @@ export default function HistoryView({
                       <div className="text-sm font-bold font-mono-num">{stats.tlds}</div>
                     </div>
                   </div>
+                  {p.data?.proposal?.marginReason && (
+                    <p className={`mt-3 text-xs ${T.muted}`}>
+                      Reason for going under {p.data.proposal.marginReason.minMargin}%:{" "}
+                      {p.data.proposal.marginReason.reason}
+                    </p>
+                  )}
                 </button>
 
                 <div className={`px-5 py-3 border-t ${T.border} flex items-center gap-2`}>

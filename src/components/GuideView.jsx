@@ -37,6 +37,7 @@ const SECTIONS = [
   { id: "export", label: "Sending the quote", icon: Download },
   { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
   { id: "data", label: "Your data", icon: Shield },
+  { id: "backup", label: "Backup", icon: Save },
   { id: "faq", label: "Troubleshooting", icon: HelpCircle },
 ];
 
@@ -397,6 +398,29 @@ export default function GuideView({ T, setView, onNew, section }) {
               ]}
             />
           </Card>
+          <Card T={T}>
+            <div className="font-semibold mb-2">Minimum margin</div>
+            <List
+              T={T}
+              items={[
+                <>Margin IQ checks every price before you download or copy a quote. The minimum is <b>10%</b> until you change it in <Ui T={T}>Settings</Ui> → Minimum margin.</>,
+                <>If a price is under it, click <Ui T={T}>Raise to 10%</Ui>, or type a reason and go ahead.</>,
+                <>The reason is saved with the proposal for you to see. The client never sees it.</>,
+                <>A price with no cost can&apos;t be checked, so fill in costs first.</>,
+              ]}
+            />
+          </Card>
+          <Card T={T}>
+            <div className="font-semibold mb-2">Round prices</div>
+            <List
+              T={T}
+              items={[
+                <>Click <Ui T={T}>Round</Ui> above the price table and choose an ending, such as .99, or 49 and 99 for rupees.</>,
+                <><b>Always up</b> never lowers a margin. <b>Closest</b> can go up or down, but never takes a price below its cost.</>,
+                <>You see an example and the change in profit before you apply it. <Kbd T={T}>Ctrl</Kbd> <Kbd T={T}>Z</Kbd> undoes it.</>,
+              ]}
+            />
+          </Card>
           <Tip T={T}>
             Change the thresholds in <Ui T={T}>Settings</Ui> → Margin health. The strip above the grid shows
             estimated profit, overall margin (total profit ÷ total of prices), the lowest margin and how many
@@ -481,10 +505,25 @@ export default function GuideView({ T, setView, onNew, section }) {
                 <>Proposals, settings and the cost sheet are stored <b>only in this browser</b> on this computer - nothing is sent to a server.</>,
                 <>The cost sheet is never uploaded or put into exports. The only thing Margin IQ fetches from the internet is the daily exchange-rate table.</>,
                 <>Always open Margin IQ at{" "}<a href={APP_URL} className="text-brand-500 font-medium hover:underline">{APP_HOST}</a>{" "}and bookmark it. Your proposals and cost-sheet link are kept per browser, so using a different browser, PC or web address starts you with an empty Margin IQ.</>,
-                <>Clearing your browser's site data (cookies and site data) removes your saved proposals and the cost-sheet link.</>,
+                <>Clearing your browser's site data (cookies and site data) removes your saved proposals and the cost-sheet link. Keep a <b>backup</b> to get the proposals back.</>,
               ]}
             />
           </Card>
+        </Section>
+
+        <Section T={T} id="backup" icon={Save} title="Backup and restore">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {[
+              ["Back up", "Settings → Backup → Back up everything. Save the file in your OneDrive, and do it again every week or so. It holds clients and costs, so keep it inside the company."],
+              ["Restore", "On a new computer or browser, click Restore from a file and choose the backup. Nothing you already have is deleted, and the newer copy of each proposal is kept."],
+              ["Share the setup", "Download team setup holds only logos, terms and margin rules. Send it to teammates so they don't have to add them by hand."],
+            ].map(([title, body]) => (
+              <Card T={T} key={title} className="p-4">
+                <div className="font-semibold">{title}</div>
+                <div className={`mt-1 text-[13px] ${T.muted}`}>{body}</div>
+              </Card>
+            ))}
+          </div>
         </Section>
 
         <Section T={T} id="faq" icon={HelpCircle} title="Troubleshooting">
@@ -493,7 +532,7 @@ export default function GuideView({ T, setView, onNew, section }) {
               ["A cost didn't fill in", "Check the TLD is spelled as in the sheet (it shows \"Not in cost sheet\" if not). If it shows \"Sheet: … INR\" in amber, there's no exchange rate yet - click Update rate in the Forex bar."],
               ["The yellow \"Allow\" notice keeps coming back", "The browser forgot file permission. Click Allow, then choose \"Allow on every visit\" in the browser's prompt."],
               ["Costs look out of date", "Open Settings → Registry cost sheet and click Check now. If the file was moved or renamed, link it again."],
-              ["My saved proposals disappeared", `You're probably in a different browser or on a different PC - proposals are kept in the browser you saved them in. Open ${APP_HOST} in that browser. If you cleared your browser's site data, they're gone.`],
+              ["My saved proposals disappeared", `You're probably in a different browser or on a different PC - proposals are kept in the browser you saved them in. Open ${APP_HOST} in that browser. If you cleared your browser's site data, restore your latest backup.`],
               ["Margins look wildly wrong after changing unit", "Prices were kept as plain numbers in the new currency. Undo (Ctrl+Z), switch again and choose Convert prices."],
               ["The print window opened instead of a PDF download", "The quote has characters the PDF font can't draw, such as Chinese or Hindi names. In the print window, choose Save as PDF - the quote has the same content."],
             ].map(([q, a]) => (
