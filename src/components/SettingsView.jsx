@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
@@ -14,6 +14,7 @@ import Field from "./Field.jsx";
 import { LogoMark, SocialLinks } from "./Brand.jsx";
 import { BUSINESS_UNITS } from "../lib/businessUnits.js";
 import { fileLinkSupported } from "../lib/sheetLink.js";
+import { readLogo } from "../lib/logo.js";
 import { fmtDate, fmtDateTime } from "../lib/format.js";
 import { DOMAIN_PMS_FOLDER_URL } from "../lib/links.js";
 
@@ -28,6 +29,97 @@ function Section({ T, title, description, children }) {
       </div>
       <div className={`${T.card} p-5 flex flex-col gap-4 min-w-0`}>{children}</div>
     </section>
+  );
+}
+
+function QuoteSettings({ T, input, initialUnit, settings, onChange, pushToast }) {
+  const [unit, setUnit] = useState(initialUnit);
+  const fileRef = useRef(null);
+  const current = settings.units[unit] || {};
+  const update = (patch) =>
+    onChange({ ...settings, units: { ...settings.units, [unit]: { ...current, ...patch } } });
+
+  const upload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      update({ logo: await readLogo(file) });
+    } catch (err) {
+      pushToast(err.message, "error");
+    }
+  };
+
+  return (
+    <>
+      <Field label="Business unit" T={T}>
+        <select className={input} value={unit} onChange={(e) => setUnit(e.target.value)}>
+          {BUSINESS_UNITS.map((u) => (
+            <option key={u.name} value={u.name}>
+              {u.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <div>
+        <div className={`text-xs font-medium mb-1 ${T.muted}`}>Logo</div>
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Always on white, because that's how it prints. */}
+          <div className={`h-20 w-52 rounded-lg border ${T.border} bg-white flex items-center justify-center p-3`}>
+            {current.logo ? (
+              <img src={current.logo} alt={`${unit} logo`} className="max-h-full max-w-full" />
+            ) : (
+              <span className="text-sm font-semibold text-ink-900 text-center">{unit}</span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => fileRef.current?.click()} className={`${T.btn} text-sm px-3.5 py-2`}>
+              <Upload size={14} /> {current.logo ? "Replace logo" : "Upload logo"}
+            </button>
+            {current.logo && (
+              <button
+                onClick={() => update({ logo: undefined })}
+                className={`text-sm px-3 py-2 rounded-lg ${T.muted} ${T.hover}`}
+              >
+                Remove
+              </button>
+            )}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/svg+xml,image/webp"
+              className="hidden"
+              aria-label="Logo file"
+              onChange={upload}
+            />
+          </div>
+        </div>
+        {!current.logo && (
+          <p className={`mt-1.5 text-xs ${T.muted}`}>Without a logo, quotes show the unit&apos;s name instead.</p>
+        )}
+      </div>
+
+      <Field label="Terms" T={T}>
+        <textarea
+          rows={5}
+          className={input}
+          value={current.terms || ""}
+          onChange={(e) => update({ terms: e.target.value })}
+          placeholder="Paste your approved terms here, such as payment, taxes and price changes. Leave empty to leave the section out."
+        />
+      </Field>
+
+      <label className="flex items-center gap-2 text-sm cursor-pointer">
+        <input
+          type="checkbox"
+          checked={settings.signature}
+          onChange={(e) => onChange({ ...settings, signature: e.target.checked })}
+          className="w-4 h-4 accent-brand-600"
+        />
+        Add a signature area for both sides (all business units)
+      </label>
+    </>
   );
 }
 
@@ -50,6 +142,9 @@ export default function SettingsView({
   sheetUrl,
   setSheetUrl,
   onOpenSetupGuide,
+  quoteSettings,
+  onQuoteSettings,
+  pushToast,
 }) {
   const sheetInputRef = useRef(null);
   const sheetAgeDays = costSheet
@@ -237,6 +332,21 @@ export default function SettingsView({
             </select>
           </Field>
         </div>
+      </Section>
+
+      <Section
+        T={T}
+        title="PDF quote"
+        description="The logo and terms on each business unit's quotes. Saved in this browser, so each teammate adds them once."
+      >
+        <QuoteSettings
+          T={T}
+          input={input}
+          initialUnit={proposal.company}
+          settings={quoteSettings}
+          onChange={onQuoteSettings}
+          pushToast={pushToast}
+        />
       </Section>
 
       {/* ------------------------------ thresholds ------------------------------ */}

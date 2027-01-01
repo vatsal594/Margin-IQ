@@ -1,4 +1,5 @@
-import { AlertTriangle, Box } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertTriangle, Box, Maximize2, X } from "lucide-react";
 import Stage3D from "./Stage3D.jsx";
 import { HEALTH } from "../lib/pricing.js";
 import { fmtMoney, fmtPct } from "../lib/format.js";
@@ -57,6 +58,54 @@ function focusPrice({ tld, op }) {
   input?.select();
 }
 
+const STARTER_TLDS = [".com", ".net", ".org", ".in", ".io", ".co", ".ai", ".xyz", ".shop", ".online"];
+
+/** The 3D view filling the window, with the margin written on every block. */
+function EnlargedView({ T, groups, currency, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div
+      className="no-print fixed inset-0 z-[80] bg-ink-950/60 p-3 sm:p-8 flex"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="3D margin view"
+    >
+      <div
+        className={`${T.surface} ${T.text} rounded-2xl w-full flex flex-col overflow-hidden`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4 px-5 pt-4">
+          <div>
+            <h2 className="font-display font-bold text-lg">Margin on every price</h2>
+            <p className={`text-sm ${T.muted}`}>
+              Drag to turn the blocks. Click one to go back and edit its price.
+            </p>
+          </div>
+          <button autoFocus onClick={onClose} className={`${T.btn} w-9 h-9 shrink-0`} aria-label="Close">
+            <X size={16} />
+          </button>
+        </div>
+        <Stage3D
+          T={T}
+          groups={groups}
+          currency={currency}
+          showValues
+          onPick={(cell) => {
+            onClose();
+            setTimeout(() => focusPrice(cell), 50);
+          }}
+          className={`flex-1 min-h-0 mt-4 ${T.surfaceAlt}`}
+        />
+      </div>
+    </div>
+  );
+}
+
 /**
  * The quote at a glance: headline figures, and beside them the live 3D view
  * of every price (cost slab + margin cap). Hiding the 3D view folds this
@@ -71,10 +120,13 @@ export function SummaryPanel({
   groups,
   show3d,
   setShow3d,
+  onAddTld,
 }) {
+  const [enlarged, setEnlarged] = useState(false);
   const showUsd = currency.code !== "USD" && usdRate > 0;
   const tone = marginTone(summary, thresholds);
-  // Nothing to model until there's a price, so a blank quote stays compact.
+  // Before the first price there's no margin to show, so the 3D view offers
+  // TLDs to add instead.
   const hasPrices = summary.pricedCount > 0;
   const open = show3d && hasPrices;
   const label = `text-xs ${T.muted}`;
@@ -113,18 +165,44 @@ export function SummaryPanel({
       ))}
     </dl>
   );
-  const toggle = hasPrices && (
+  const toggle = (
     <button
       onClick={() => setShow3d((v) => !v)}
-      aria-pressed={open}
+      aria-pressed={show3d}
       className={`${T.btn} text-xs px-2.5 py-1.5 shrink-0`}
     >
-      <Box size={13} /> {open ? "Hide 3D view" : "Show 3D view"}
+      <Box size={13} /> {show3d ? "Hide 3D view" : "Show 3D view"}
     </button>
   );
 
+  if (show3d && !hasPrices) {
+    return (
+      <div className={`${T.card} overflow-hidden grid grid-cols-1 lg:grid-cols-[minmax(280px,1fr)_2.2fr]`}>
+        <div className="p-5 flex flex-col items-start justify-center gap-3">
+          <h2 className="font-display font-bold text-xl leading-tight">What are you quoting?</h2>
+          <p className={`text-sm leading-relaxed ${T.muted}`}>
+            Click a tile to add that TLD, or type any TLD in the table below. Set a price and this
+            becomes a 3D view of your margins.
+          </p>
+          {toggle}
+        </div>
+        <Stage3D
+          T={T}
+          scene="tiles"
+          tlds={STARTER_TLDS}
+          groups={groups}
+          onAdd={(tld) => onAddTld(tld, { focus: false })}
+          className={`h-56 min-w-0 ${T.surfaceAlt}`}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-2">
+      {enlarged && (
+        <EnlargedView T={T} groups={groups} currency={currency} onClose={() => setEnlarged(false)} />
+      )}
       {open ? (
         <div className={`${T.card} overflow-hidden grid grid-cols-1 lg:grid-cols-[minmax(300px,1fr)_2.2fr]`}>
           <div className="p-5 flex flex-col justify-between gap-4">
@@ -138,13 +216,19 @@ export function SummaryPanel({
               groups={groups}
               currency={currency}
               onPick={focusPrice}
-              className="h-44 lg:h-52"
+              className="h-48 lg:h-56"
             />
-            <div className="flex items-center justify-between gap-3 px-4 pb-3">
-              <p className={`text-xs ${T.muted}`}>
-                Each group is a TLD: registration, renewal, transfer, restore. Grey is cost, the cap is margin. Click a block to edit it, drag to turn.
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pb-3">
+              <p className={`text-xs ${T.muted} flex-1 min-w-[180px]`}>
+                Registration, renewal, transfer and restore for each TLD. Grey is cost, the cap is your
+                margin. Click a block to edit it.
               </p>
-              {toggle}
+              <div className="flex gap-2">
+                <button onClick={() => setEnlarged(true)} className={`${T.btn} text-xs px-2.5 py-1.5`}>
+                  <Maximize2 size={13} /> Enlarge
+                </button>
+                {toggle}
+              </div>
             </div>
           </div>
         </div>

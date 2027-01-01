@@ -176,6 +176,11 @@ const normalizeProposal = (p) => ({
   company: migrateCompany(p.company, p.currency),
 });
 
+// Anything worth restoring: a blank quote already has .com and .net rows.
+const hasWork = (proposal, rows) =>
+  Boolean(proposal?.resellerName?.trim() || proposal?.notes?.trim()) ||
+  (rows || []).some((r) => r.price || (r.tld && ![".com", ".net"].includes(r.tld)));
+
 // Most browsers use the document title as the suggested filename in the
 // "Save as PDF" print dialog, so set it for the duration of the print.
 function printWithTitle(title) {
@@ -322,6 +327,13 @@ export default function App() {
     const saved = loadSettings().show3d;
     return typeof saved === "boolean" ? saved : window.innerWidth >= 768;
   });
+  // Per business unit: { logo, terms }; plus whether quotes have a signature area.
+  const [quoteSettings, setQuoteSettings] = useState(() => ({
+    signature: true,
+    units: {},
+    ...loadStored("quoteSettings", {}),
+  }));
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [view, setView] = useState("editor"); // editor | history | settings | guide
   // Section of the guide to open at, e.g. "cost-sheet" from a setup link.
   const [guideSection, setGuideSection] = useState(null);
@@ -394,13 +406,7 @@ export default function App() {
         const auto = await storage.get("autosave", false);
         if (auto && auto.value) {
           const parsed = JSON.parse(auto.value);
-          if (
-            parsed &&
-            (parsed.proposal?.resellerName ||
-              (parsed.rows || []).some((r) => r.tld))
-          ) {
-            setAutosaveBanner(parsed);
-          }
+          if (parsed && hasWork(parsed.proposal, parsed.rows)) setAutosaveBanner(parsed);
         }
       } catch {
         /* nothing to restore */
@@ -463,6 +469,9 @@ export default function App() {
   /* -------------------------------- autosave ----------------------------- */
   useEffect(() => {
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    // Until last session's work is restored or dismissed, a blank quote must
+    // not replace it, or a second reload would lose it.
+    if (autosaveBanner && !hasWork(proposal, rows)) return;
     autosaveTimer.current = setTimeout(async () => {
       try {
         await storage.set(
@@ -482,7 +491,7 @@ export default function App() {
       }
     }, 1500);
     return () => clearTimeout(autosaveTimer.current);
-  }, [proposal, rows]);
+  }, [proposal, rows, autosaveBanner]);
 
   const restoreAutosave = () => {
     const restored = normalizeProposal(autosaveBanner.proposal);
@@ -496,8 +505,9 @@ export default function App() {
 
   /* ------------------------------- TLD rows ------------------------------- */
   // Each TLD is a group of four rows (one per operation) sharing `group`.
-  const addTld = (tld = "") => {
+  const addTld = (tld = "", { focus = true } = {}) => {
     commitRows((r) => [...r, ...newTldRows(tld, costSheet, proposal.currency, proposal.fx)]);
+    if (!focus) return;
     // Focus the new TLD's input once it renders.
     setTimeout(() => {
       const inputs = document.querySelectorAll('input[aria-label="TLD"]');
@@ -1190,10 +1200,59 @@ export default function App() {
     pushToast("Excel file downloaded - client-ready, internal costs excluded");
   };
 
-  const exportPdf = () => {
+  const changeQuoteSettings = async (next) => {
+    setQuoteSettings(next);
+    // storage.set returns null when the browser has no room left.
+    if (!(await storage.set("quoteSettings", JSON.stringify(next))))
+      pushToast("Couldn't keep that change - this browser's storage is full", "error");
+  };
+  const quoteUnit = quoteSettings.units[proposal.company] || {};
+  const quoteRef = draftId.replace("proposal_", "").toUpperCase();
+
+  const exportPdf = async () => {
+    const rows = pivotByTld();
+    if (!rows.length) {
+      pushToast("Set at least one price first", "warn");
+      return;
+    }
+    if (pdfBusy) return;
     warnDuplicates();
-    const safeName = (proposal.resellerName || "Proposal").replace(/\s+/g, "_");
-    printWithTitle(`${proposal.company.replace(/\s+/g, "_")}_${safeName}_Pricing`);
+    // Characters Windows doesn't allow in file names become underscores.
+    const fileName = `${proposal.company} ${proposal.resellerName || "Proposal"} Pricing`
+      .replace(/[\\/:*?"<>|\s]+/g, "_");
+    setPdfBusy(true);
+    try {
+      const [{ buildQuotePdf }, { loadQuoteFonts }] = await Promise.all([
+        import("./lib/quotePdf.js"),
+        import("./lib/quoteFonts.js"),
+      ]);
+      const { doc, unsupported } = buildQuotePdf(
+        {
+          proposal,
+          quoteRef,
+          rows,
+          currency,
+          logo: quoteUnit.logo,
+          terms: quoteUnit.terms,
+          signature: quoteSettings.signature,
+        },
+        await loadQuoteFonts(),
+      );
+      if (unsupported) {
+        pushToast(
+          `The PDF font can't draw ${unsupported.slice(0, 3).join(" ")}, so the print window is opening. Choose Save as PDF.`,
+          "warn",
+        );
+        setTimeout(() => printWithTitle(fileName), 600);
+        return;
+      }
+      await doc.save(`${fileName}.pdf`, { returnPromise: true });
+      pushToast("PDF quote downloaded");
+    } catch (err) {
+      pushToast(`Couldn't make the PDF: ${err?.message || "unknown error"}`, "error");
+    } finally {
+      setPdfBusy(false);
+    }
   };
 
   const handleImport = (e) => {
@@ -1328,7 +1387,7 @@ export default function App() {
     { label: "New proposal", icon: FilePlus2, action: newProposal },
     { label: "Save draft", icon: Save, action: saveDraft },
     { label: "Export to Excel", icon: FileSpreadsheet, action: exportExcel },
-    { label: "Export to PDF", icon: FileText, action: exportPdf },
+    { label: "Download PDF quote", icon: FileText, action: exportPdf },
     { label: "Copy table", icon: Copy, action: copyTable },
     {
       label: "Toggle theme",
@@ -1539,6 +1598,9 @@ export default function App() {
             onUnlinkSheet={unlinkSheetFile}
             onCheckSheet={() => refreshLinkedSheet({ prompt: true, force: true })}
             onOpenSetupGuide={() => openGuide("cost-sheet")}
+            quoteSettings={quoteSettings}
+            onQuoteSettings={changeQuoteSettings}
+            pushToast={pushToast}
             sheetUrl={sheetUrl}
             setSheetUrl={setSheetUrl}
           />
@@ -1547,10 +1609,12 @@ export default function App() {
 
       <PrintView
         proposal={proposal}
-        draftId={draftId}
+        quoteRef={quoteRef}
+        logo={quoteUnit.logo}
+        terms={quoteUnit.terms}
+        signature={quoteSettings.signature}
         rows={pivotByTld()}
         currency={currency}
-        tldCount={summary.count}
       />
 
       <Toast

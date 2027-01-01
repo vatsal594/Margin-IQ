@@ -6,7 +6,7 @@ A pricing and margin calculator for domain resellers. Build TLD pricing proposal
 
 - **One line per TLD** - each TLD shows Registration, Renewal, Transfer and Restore side by side, just like the client's quote. Type a price, or a margin like `20%` to have the price worked out from the cost; **Set margin** prices every cell at once.
 - **Forex for non-USD quotes (e.g. INR)** - USD costs from the cost sheet are converted at the European Central Bank reference rate (fetched automatically, or type your own) plus a forex buffer (default 2%). Each converted cost shows its USD value underneath and profit shows its USD equivalent; the rate is saved with the proposal, and the client's quote shows the local currency only.
-- **3D margin view** - every price as a block: cost at a fixed height with your margin as the coloured cap. Click a block to edit its price, or hide the view for more grid space.
+- **3D margin view** - every price as a block: cost at a fixed height with your margin as the coloured cap. Click a block to edit its price, enlarge it to see every percentage, or hide it for more grid space. New proposals open with 3D TLD tiles: click one to add it.
 - **Live margin calculation** — enter cost and sell price per TLD/operation (Registration, Renewal, Transfer, Restore) and see margin ₹/%, health status, and totals update instantly.
 - **Business units** - ResellerClub Global / India / Spain / China / UK / Turkey / Indonesia / Brazil and LogicBoxes Global / IN. The unit sets the quote currency (USD, INR, EUR, CNY, GBP, TRY, IDR, BRL) and is the name on the client's PDF and Excel.
 - **Client-safe exports** — PDF and Excel outputs show pricing only. Cost, margin, and margin % never appear in exported documents; they stay in-app for internal use.
@@ -26,7 +26,7 @@ New to the app? Open **Guide** in the sidebar for a step-by-step walkthrough.
 - [three.js](https://github.com/mrdoob/three.js) + [react-three-fiber](https://github.com/pmndrs/react-three-fiber) for the 3D margin view (loaded only when shown)
 - [lucide-react](https://lucide.dev/) for icons
 - [SheetJS (xlsx)](https://sheetjs.com/) for Excel import/export
-- PDF export via the browser's native print-to-PDF (no external PDF library)
+- [jsPDF](https://github.com/parallax/jsPDF) + [jspdf-autotable](https://github.com/simonbengtsson/jsPDF-AutoTable) for the PDF quote (loaded only on export), with the Archivo typeface embedded ([licence](src/assets/fonts/OFL.txt))
 
 ## Getting started
 
@@ -76,7 +76,7 @@ npm run lint
 - The registry cost sheet contains internal costs. It is only loaded from a file you pick and kept in your browser's `localStorage`; it is never bundled with the app, sent anywhere, or included in exports. Spreadsheet files are git-ignored so a downloaded copy can't be committed by accident. To keep it current automatically (Edge/Chrome): in SharePoint use **Add shortcut to My files** so OneDrive syncs the workbook, then **Settings -> Link sheet file** and pick the synced copy. Margin IQ re-reads it on every open and whenever you return to the tab. In other browsers, use **Load a copy once** and reload it when prices change (the app warns once a copy is over 30 days old).
 - Exchange rates come from the free [Frankfurter](https://frankfurter.dev) API (ECB data). Only the request for USD rates is sent - never prices, costs or proposal details.
 - All proposal data is stored locally in the browser (`localStorage`) — nothing is sent to a server.
-- Exported PDFs are generated via the browser's print dialog ("Save as PDF"); no server-side rendering is involved.
+- PDF quotes are built in the browser and downloaded directly. Each business unit's logo and terms are set in Settings and saved in that browser. Text the embedded font can't draw (Chinese, Hindi) opens the print window instead.
 
 ## License
 

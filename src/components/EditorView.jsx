@@ -107,7 +107,7 @@ function ExportMenu({ T, onExportPdf, onExportExcel, onCopyTable }) {
           className={`absolute right-0 z-40 mt-2 w-64 ${T.menu} py-1 animate-rise`}
         >
           {[
-            [FileText, "PDF quote", "Client-ready, prices only", onExportPdf],
+            [FileText, "PDF quote", "Downloads a client-ready file", onExportPdf],
             [FileSpreadsheet, "Excel sheet", "Prices only - no costs or margin", onExportExcel],
             [Copy, "Copy table", "Paste straight into Excel or email", onCopyTable],
           ].map(([Icon, label, hint, fn]) => (
@@ -406,6 +406,7 @@ export default function EditorView(props) {
         groups={groups}
         show3d={show3d}
         setShow3d={setShow3d}
+        onAddTld={props.onAddTld}
       />
       <PricingGrid {...props} />
       <SummaryBar T={T} summary={summary} currency={currency} thresholds={thresholds} />

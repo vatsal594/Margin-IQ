@@ -245,7 +245,7 @@ export default function GuideView({ T, setView, onNew, section }) {
             steps={[
               ["Link the cost sheet (once)", <>Follow <button onClick={() => go("cost-sheet")} className="text-brand-500 font-medium hover:underline">the 5-minute setup</button> below so costs fill in by themselves.</>],
               ["Start a proposal", <>Click <Ui T={T}>New proposal</Ui>, then fill in the reseller name and pick the <b>business unit</b> - it sets the currency.</>],
-              ["Add TLDs", <>Type a TLD such as <code>.com</code>. Its Registration, Renewal, Transfer and Restore costs fill in from the sheet.</>],
+              ["Add TLDs", <>Click a 3D tile, or type a TLD such as <code>.com</code>. Its Registration, Renewal, Transfer and Restore costs fill in from the sheet.</>],
               ["Set your prices", <>Type a price, or a margin like <code>20%</code>, in each cell - or use <Ui T={T}>Set margin</Ui> to price everything at once.</>],
               ["Check the margin", <>The strip above the grid shows estimated profit, overall margin and how many prices are healthy.</>],
               ["Save and send", <>Press <Ui T={T}>Save</Ui>, then <Ui T={T}>Export</Ui> → <b>PDF quote</b> or <b>Excel sheet</b> for the client.</>],
@@ -388,10 +388,11 @@ export default function GuideView({ T, setView, onNew, section }) {
             <List
               T={T}
               items={[
-                <>It appears above the grid once you set a price. Each TLD is a group of four blocks: registration, renewal, transfer and restore.</>,
+                <>A new proposal opens with TLD tiles: click one to add it. Once you set a price, they become your margin view. Each TLD is a group of four blocks: registration, renewal, transfer and restore.</>,
                 <>The grey part is your cost, always drawn at the same height. The coloured cap is your margin, so a taller cap means a bigger markup.</>,
                 <>A see-through red gap means the price is below cost.</>,
                 <>Point at a block for its figures, click it to edit that price, or drag to turn the blocks.</>,
+                <><Ui T={T}>Enlarge</Ui> fills the window and writes the margin on every block.</>,
                 <><Ui T={T}>Hide 3D view</Ui> gives the space back to the grid. Margin IQ remembers your choice.</>,
               ]}
             />
@@ -428,7 +429,7 @@ export default function GuideView({ T, setView, onNew, section }) {
         >
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {[
-              ["PDF quote", "Export → PDF quote opens the print dialog - choose Save as PDF. Branded with the business unit, quote number, validity and notes."],
+              ["PDF quote", "Export → PDF quote downloads the file straight away, with your logo, the prices, notes, terms and a signature area."],
               ["Excel sheet", "Export → Excel sheet downloads a .xlsx with the same prices, ready to email."],
               ["Copy table", "Export → Copy table puts the price table on the clipboard to paste into Excel or an email."],
             ].map(([title, text]) => (
@@ -439,8 +440,8 @@ export default function GuideView({ T, setView, onNew, section }) {
             ))}
           </div>
           <Tip T={T}>
-            Add terms or special conditions in <b>Notes (shown on the quote)</b> under Edit details - they print
-            at the bottom of the PDF.
+            Add each business unit&apos;s logo and terms once in <Ui T={T}>Settings</Ui> → PDF quote. Anything
+            specific to one client goes in <b>Notes (shown on the quote)</b> under Edit details.
           </Tip>
         </Section>
 
@@ -494,7 +495,7 @@ export default function GuideView({ T, setView, onNew, section }) {
               ["Costs look out of date", "Open Settings → Registry cost sheet and click Check now. If the file was moved or renamed, link it again."],
               ["My saved proposals disappeared", `You're probably in a different browser or on a different PC - proposals are kept in the browser you saved them in. Open ${APP_HOST} in that browser. If you cleared your browser's site data, they're gone.`],
               ["Margins look wildly wrong after changing unit", "Prices were kept as plain numbers in the new currency. Undo (Ctrl+Z), switch again and choose Convert prices."],
-              ["The PDF has an extra blank page", "In the print dialog, set margins to Default and turn off headers and footers."],
+              ["The print window opened instead of a PDF download", "The quote has characters the PDF font can't draw, such as Chinese or Hindi names. In the print window, choose Save as PDF - the quote has the same content."],
             ].map(([q, a]) => (
               <Card T={T} key={q} className="p-4">
                 <div className="font-semibold">{q}</div>
