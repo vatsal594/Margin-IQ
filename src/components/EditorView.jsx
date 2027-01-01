@@ -30,7 +30,7 @@ import { currencyInfo, unitByName } from "../lib/businessUnits.js";
 /* ---------------------------------------------------------------------- */
 
 const NOTICE_TONES = {
-  info: "border-indigo-500/20 bg-indigo-500/[0.06]",
+  info: "border-brand-500/20 bg-brand-500/[0.06]",
   warn: "border-amber-500/30 bg-amber-500/[0.08]",
 };
 
@@ -45,7 +45,7 @@ function Notices({ T, notices, onAction, onDismiss }) {
         >
           <n.icon
             size={15}
-            className={`shrink-0 ${n.tone === "warn" ? "text-amber-500" : "text-indigo-500"}`}
+            className={`shrink-0 ${n.tone === "warn" ? "text-amber-500" : "text-brand-500"}`}
           />
           <span className={`flex-1 ${T.text}`}>{n.text}</span>
           {n.actionLabel && (
@@ -107,12 +107,12 @@ function ExportMenu({ T, onExportPdf, onExportExcel, onCopyTable }) {
           className={`absolute right-0 z-40 mt-2 w-64 ${T.menu} py-1 animate-rise`}
         >
           {[
-            [FileText, "PDF quote", "Client-ready, prices only", onExportPdf],
+            [FileText, "PDF quote", "Downloads a client-ready file", onExportPdf],
             [FileSpreadsheet, "Excel sheet", "Prices only - no costs or margin", onExportExcel],
             [Copy, "Copy table", "Paste straight into Excel or email", onCopyTable],
           ].map(([Icon, label, hint, fn]) => (
             <button key={label} className={item} onClick={run(fn)}>
-              <Icon size={15} className="mt-0.5 text-indigo-500 shrink-0" />
+              <Icon size={15} className="mt-0.5 text-brand-500 shrink-0" />
               <span>
                 <span className="block text-sm">{label}</span>
                 <span className={`block text-[11px] ${T.muted}`}>{hint}</span>
@@ -133,13 +133,10 @@ function ActionBar(props) {
   return (
     <div
       className={`lg:sticky lg:top-0 z-30 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-4 border-b ${T.border} ${
-        T.isDark ? "bg-zinc-950/90" : "bg-[#f5f6f8]/90"
+        T.isDark ? "bg-ink-950/90" : "bg-ink-100/90"
       } backdrop-blur flex flex-wrap items-center gap-x-4 gap-y-3`}
     >
       <div className="min-w-0 w-full sm:w-auto sm:flex-1">
-        <div className={`text-[11px] font-semibold uppercase tracking-wider ${T.faint}`}>
-          Pricing proposal
-        </div>
         <h1 className="font-display font-bold text-xl sm:text-2xl leading-tight truncate">
           {title}
         </h1>
@@ -155,7 +152,7 @@ function ActionBar(props) {
               <>
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                 {saveState.savedAt
-                  ? `Unsaved changes · last saved ${fmtAgo(saveState.savedAt, now)}`
+                  ? `Unsaved changes, last saved ${fmtAgo(saveState.savedAt, now)}`
                   : "Not saved yet"}
               </>
             ) : (
@@ -227,7 +224,7 @@ function DetailsCard(props) {
       <div className={`${T.card} px-4 py-3 flex flex-wrap items-center gap-x-8 gap-y-3`}>
         {tiles.map(([label, value]) => (
           <div key={label} className="min-w-0">
-            <div className={`text-[10px] font-semibold uppercase tracking-wider ${T.faint}`}>{label}</div>
+            <div className={`text-[11px] font-medium ${T.faint}`}>{label}</div>
             <div className="text-sm font-medium truncate max-w-[220px]">{value}</div>
           </div>
         ))}
@@ -242,7 +239,7 @@ function DetailsCard(props) {
     <div className={`${T.card} p-5 animate-rise`}>
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2 font-display font-semibold text-sm">
-          <Building2 size={16} className="text-indigo-500" /> Proposal details
+          <Building2 size={16} className="text-brand-500" /> Proposal details
         </div>
         <button onClick={() => setOpen(false)} className={`${T.btnPrimary} text-xs px-3 py-1.5`}>
           Done
@@ -303,7 +300,7 @@ function DetailsCard(props) {
               {unit.currency}.{" "}
               <button
                 onClick={() => onBusinessUnitChange(unit.name)}
-                className="text-indigo-500 hover:underline"
+                className="text-brand-500 hover:underline"
               >
                 Switch to {unit.currency}
               </button>
@@ -394,7 +391,7 @@ function DetailsCard(props) {
 /* ---------------------------------------------------------------------- */
 
 export default function EditorView(props) {
-  const { T, notices, onNoticeAction, onNoticeDismiss, summary, currency, thresholds, usdRate } = props;
+  const { T, notices, onNoticeAction, onNoticeDismiss, summary, currency, thresholds, usdRate, groups, show3d, setShow3d } = props;
   return (
     <div className="flex flex-col gap-4">
       <ActionBar {...props} />
@@ -406,6 +403,10 @@ export default function EditorView(props) {
         currency={currency}
         thresholds={thresholds}
         usdRate={usdRate}
+        groups={groups}
+        show3d={show3d}
+        setShow3d={setShow3d}
+        onAddTld={props.onAddTld}
       />
       <PricingGrid {...props} />
       <SummaryBar T={T} summary={summary} currency={currency} thresholds={thresholds} />

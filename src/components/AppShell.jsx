@@ -23,7 +23,7 @@ const NAV = [
 const SHEET_TONE = {
   ok: "bg-emerald-500",
   warn: "bg-amber-500",
-  off: "bg-zinc-400",
+  off: "bg-ink-400",
 };
 
 function initialsOf(name) {
@@ -36,8 +36,8 @@ function initialsOf(name) {
 function NavButton({ T, item, active, count, onClick, compact, iconOnly }) {
   const Icon = item.icon;
   const activeCls = T.isDark
-    ? "bg-zinc-800 text-white"
-    : "bg-white text-zinc-900 shadow-sm ring-1 ring-zinc-200";
+    ? "bg-ink-800 text-white"
+    : "bg-white text-ink-900 shadow-sm ring-1 ring-ink-200";
   return (
     <button
       onClick={onClick}
@@ -48,21 +48,21 @@ function NavButton({ T, item, active, count, onClick, compact, iconOnly }) {
         iconOnly
           ? "w-10 h-10 justify-center"
           : compact
-            ? "px-3 py-1.5 text-xs"
+            ? "gap-1.5! px-2 py-1.5 text-xs"
             : "w-full px-3 py-2 text-sm"
       } ${active ? activeCls : `${T.muted} ${T.hover}`}`}
     >
-      <Icon size={compact ? 14 : 17} className={active ? "text-indigo-500" : ""} />
+      <Icon size={compact ? 14 : 17} className={active ? "text-brand-500" : ""} />
       {!iconOnly && <span className="flex-1 text-left">{item.label}</span>}
       {!compact && count > 0 &&
         (iconOnly ? (
-          <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-indigo-600 text-white text-[9px] font-semibold flex items-center justify-center">
+          <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-brand-600 text-white text-[9px] font-semibold flex items-center justify-center">
             {count}
           </span>
         ) : (
           <span
             className={`text-[11px] font-mono-num px-1.5 rounded-md ${
-              T.isDark ? "bg-zinc-800 text-zinc-400" : "bg-zinc-200/70 text-zinc-600"
+              T.isDark ? "bg-ink-800 text-ink-400" : "bg-ink-200/70 text-ink-600"
             }`}
           >
             {count}
@@ -107,7 +107,7 @@ export default function AppShell({
       {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
     </button>
   );
-  const asideBg = T.isDark ? "bg-zinc-950" : "bg-[#eef0f3]";
+  const asideBg = T.isDark ? "bg-ink-950" : "bg-ink-50";
 
   return (
     <div className={`app-main ${collapsed ? "lg:pl-[68px]" : "lg:pl-64"} transition-[padding] duration-200`}>
@@ -116,7 +116,7 @@ export default function AppShell({
         <aside
           className={`no-print hidden lg:flex fixed inset-y-0 left-0 z-40 w-[68px] flex-col items-center gap-2 py-4 border-r ${T.border} ${asideBg}`}
         >
-          <LogoMark size={34} className="rounded-xl shadow-md shadow-indigo-600/25 mb-2" />
+          <LogoMark size={34} className="rounded-xl mb-2" />
           <button
             onClick={onNew}
             className={`${T.btnPrimary} w-10 h-10`}
@@ -160,7 +160,7 @@ export default function AppShell({
           className={`no-print hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 flex-col border-r ${T.border} ${asideBg}`}
         >
           <div className="px-5 pt-5 pb-4 flex items-center gap-3">
-            <LogoMark size={34} className="rounded-xl shadow-md shadow-indigo-600/25" />
+            <LogoMark size={34} className="rounded-xl" />
             <div className="flex-1 min-w-0">
               <div className="font-display font-bold text-[15px] leading-tight">Margin IQ</div>
               <div className={`text-[11px] ${T.muted}`}>Pricing intelligence</div>
@@ -193,7 +193,7 @@ export default function AppShell({
               className={`w-full text-left rounded-xl border ${T.border} ${T.surface} p-3 ${T.hover}`}
             >
               <div className="flex items-center gap-2 text-xs font-medium">
-                <Table2 size={13} className="text-indigo-500" /> Cost sheet
+                <Table2 size={13} className="text-brand-500" /> Cost sheet
                 <span className={`ml-auto w-2 h-2 rounded-full ${SHEET_TONE[sheet.tone]}`} />
               </div>
               <div className="mt-1 text-xs">{sheet.label}</div>
@@ -208,7 +208,7 @@ export default function AppShell({
             </button>
             <div className={`flex items-center gap-2 pt-3 border-t ${T.border}`}>
               <div
-                className="w-8 h-8 rounded-full bg-linear-to-br from-indigo-500 to-violet-600 text-white text-[11px] font-semibold flex items-center justify-center shrink-0"
+                className="w-8 h-8 rounded-full bg-brand-600 text-white text-[11px] font-semibold flex items-center justify-center shrink-0"
                 title={preparedBy || "Set your name in Settings"}
               >
                 {initialsOf(preparedBy)}
@@ -227,7 +227,7 @@ export default function AppShell({
       {/* ----------------------------- mobile top bar ----------------------------- */}
       <header
         className={`no-print lg:hidden sticky top-0 z-40 border-b ${T.border} ${
-          T.isDark ? "bg-zinc-950/90" : "bg-white/90"
+          T.isDark ? "bg-ink-950/90" : "bg-white/90"
         } backdrop-blur`}
       >
         <div className="px-4 h-14 flex items-center gap-3">
@@ -238,7 +238,7 @@ export default function AppShell({
           </button>
           {themeButton}
         </div>
-        <nav className="px-3 pb-2 flex gap-1 overflow-x-auto">
+        <nav className="px-3 pb-2 flex justify-between gap-0.5">
           {NAV.map((n) => (
             <NavButton
               key={n.key}

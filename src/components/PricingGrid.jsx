@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Copy,
@@ -81,7 +80,7 @@ function BulkMarginButton({ T, onApply }) {
                   name="bulk-mode"
                   checked={mode === value}
                   onChange={() => setMode(value)}
-                  className="accent-indigo-600"
+                  className="accent-brand-600"
                 />
                 {label}
               </label>
@@ -93,7 +92,7 @@ function BulkMarginButton({ T, onApply }) {
           </p>
           <button
             onClick={apply}
-            className="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium"
+            className="w-full py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-sm font-medium"
           >
             Apply
           </button>
@@ -148,6 +147,23 @@ function RowMenu({ T, isFirst, isLast, onMove, onCopy, onDelete }) {
   );
 }
 
+/** The price split into cost (grey) and margin (colour); all red at a loss. */
+function MarginBar({ T, row, health }) {
+  const share = Math.max(0, Math.min(100, row.marginPct));
+  const loss = row.status === "loss";
+  return (
+    <div
+      className={`h-1 rounded-full overflow-hidden flex ${T.isDark ? "bg-ink-700" : "bg-ink-200"}`}
+      aria-hidden="true"
+    >
+      <div
+        className={`ml-auto rounded-full ${health.bar} transition-[width] duration-300`}
+        style={{ width: loss ? "100%" : `${share}%` }}
+      />
+    </div>
+  );
+}
+
 /* ---------------------------------------------------------------------- */
 /* One operation cell: price, cost and margin                              */
 /* ---------------------------------------------------------------------- */
@@ -174,20 +190,21 @@ function OpCell({ T, row, op, currency, onCellChange, onPriceCommit, onUseSheetC
         onChange={(e) => onCellChange(row.id, "price", e.target.value)}
         onBlur={(e) => onPriceCommit(row.id, e.target.value)}
         onKeyDown={onPriceKeyDown}
-        className={`w-full rounded-lg border px-2.5 py-2 text-sm font-medium text-right font-mono-num ${T.input} ${
+        className={`w-full rounded-lg border px-3 py-2 text-base font-semibold text-right font-mono-num ${T.input} ${
           negative ? "border-red-500" : ""
         }`}
       />
-      <div className={`flex items-center justify-end gap-1 text-[11px] ${T.faint}`}>
-        <span>cost</span>
+      <div className={`flex items-center gap-1 text-xs ${T.faint}`}>
+        <span>Cost</span>
         <input
           type="text"
           inputMode="decimal"
           aria-label={`${row.tld || "TLD"} ${op} cost`}
           value={row.cost}
           placeholder="0.00"
+          title="Type your own cost"
           onChange={(e) => onCellChange(row.id, "cost", e.target.value)}
-          className={`w-16 bg-transparent border-b border-dashed ${T.border} text-right font-mono-num focus:outline-none focus:border-indigo-500`}
+          className={`w-16 min-w-0 rounded px-1 bg-transparent font-mono-num ${T.hover} focus:outline-none focus:ring-2 focus:ring-brand-500/40`}
         />
         {row.costSource === "sheet" && (
           <span
@@ -199,7 +216,16 @@ function OpCell({ T, row, op, currency, onCellChange, onPriceCommit, onUseSheetC
             }
           />
         )}
+        {row.status !== "empty" && (
+          <span
+            className={`ml-auto font-semibold font-mono-num whitespace-nowrap ${T.isDark ? health.textOnDark : health.text}`}
+            title={`${health.label}: ${fmtMoney(row.margin, currency.symbol)} profit`}
+          >
+            {fmtPct(row.marginPct)}
+          </span>
+        )}
       </div>
+      {row.status !== "empty" && <MarginBar T={T} row={row} health={health} />}
       {row.costSource === "sheet" && sheet?.converted && (
         <span
           className={`text-[10px] text-right font-mono-num ${T.muted}`}
@@ -209,7 +235,7 @@ function OpCell({ T, row, op, currency, onCellChange, onPriceCommit, onUseSheetC
         </span>
       )}
       {preview !== null ? (
-        <span className="text-[11px] text-right text-indigo-500">
+        <span className="text-[11px] text-right text-brand-500">
           = {fmtMoney(preview, currency.symbol)} at {target}%
         </span>
       ) : sheet && sheet.value === null && row.cost === "" ? (
@@ -219,22 +245,12 @@ function OpCell({ T, row, op, currency, onCellChange, onPriceCommit, onUseSheetC
       ) : sheet && sheet.value !== null && row.costSource !== "sheet" && parseFloat(row.cost) !== sheet.value ? (
         <button
           onClick={() => onUseSheetCost(row.id)}
-          className="text-[11px] text-right text-indigo-500 hover:underline"
+          className="text-[11px] text-right text-brand-500 hover:underline"
           title="Replace with the cost from the sheet"
         >
           Sheet cost {fmtMoney(sheet.value, currency.symbol)} - use
         </button>
-      ) : row.status === "empty" ? null : (
-        <span
-          className={`self-end inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border font-mono-num ${health.pill}`}
-          title={row.status === "empty" ? "No selling price yet" : `${health.label} - profit ${fmtMoney(row.margin, currency.symbol)}`}
-        >
-          {row.status === "loss" && <AlertTriangle size={10} />}
-          {row.status === "empty"
-            ? "-"
-            : `${fmtPct(row.marginPct)} · ${fmtMoney(row.margin, currency.symbol)}`}
-        </span>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -295,7 +311,7 @@ export default function PricingGrid(props) {
     <div className={`${T.card} p-4 sm:p-5`}>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
-          <div className="font-display font-bold text-base">TLD pricing</div>
+          <div className="font-display font-bold text-lg">Prices</div>
           <div className={`text-[11px] ${T.muted}`}>
             Type a price, or a margin like <span className="font-mono-num">20%</span>{" "}
             to work out the price. Leave an operation blank to leave it out of
@@ -361,7 +377,7 @@ export default function PricingGrid(props) {
       ) : (
         <div ref={gridRef}>
           <div
-            className={`hidden md:grid ${GRID_COLS} gap-3 px-3 py-2 rounded-lg text-[10px] uppercase tracking-wider font-semibold ${T.faint} ${T.surfaceAlt}`}
+            className={`hidden md:grid ${GRID_COLS} gap-3 px-3 py-2.5 text-xs font-medium ${T.muted} ${T.surface} border-b ${T.border} lg:sticky lg:top-[92px] z-20`}
           >
             <div>TLD</div>
             {OPERATIONS.map((op) => (
@@ -381,8 +397,8 @@ export default function PricingGrid(props) {
               <div
                 key={g.id}
                 data-group={g.id}
-                className={`relative grid grid-cols-2 ${GRID_COLS} gap-x-3 gap-y-3 px-3 py-3.5 border-b ${T.border} last:border-0 rounded-lg transition-colors ${
-                  T.isDark ? "hover:bg-zinc-800/30" : "hover:bg-zinc-50"
+                className={`relative grid grid-cols-2 ${GRID_COLS} gap-x-3 gap-y-3 px-3 py-4 border-b ${T.border} last:border-0 transition-colors ${
+                  T.isDark ? "hover:bg-ink-800/30" : "hover:bg-ink-50"
                 }`}
               >
                 <div className="col-span-2 md:col-span-1 flex items-start gap-2 pr-10 md:pr-0">
@@ -427,7 +443,7 @@ export default function PricingGrid(props) {
                       </div>
                     )}
                     {notInSheet && (
-                      <div className="mt-1 text-[11px] text-slate-400">Not in cost sheet</div>
+                      <div className="mt-1 text-[11px] text-ink-400">Not in cost sheet</div>
                     )}
                   </div>
                 </div>

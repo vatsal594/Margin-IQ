@@ -176,6 +176,11 @@ const normalizeProposal = (p) => ({
   company: migrateCompany(p.company, p.currency),
 });
 
+// Anything worth restoring: a blank quote already has .com and .net rows.
+const hasWork = (proposal, rows) =>
+  Boolean(proposal?.resellerName?.trim() || proposal?.notes?.trim()) ||
+  (rows || []).some((r) => r.price || (r.tld && ![".com", ".net"].includes(r.tld)));
+
 // Most browsers use the document title as the suggested filename in the
 // "Save as PDF" print dialog, so set it for the duration of the print.
 function printWithTitle(title) {
@@ -215,7 +220,7 @@ function Toast({ toasts, onDismiss, isDark }) {
             <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
           )}
           <span
-            className={`flex-1 ${isDark ? "text-zinc-200" : "text-zinc-700"}`}
+            className={`flex-1 ${isDark ? "text-ink-200" : "text-ink-700"}`}
           >
             {t.msg}
           </span>
@@ -235,14 +240,14 @@ function Modal({ open, onClose, children, width = "max-w-md", isDark }) {
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-zinc-950/40 backdrop-blur-sm animate-[fadeIn_.15s_ease]"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-ink-950/40 backdrop-blur-sm animate-[fadeIn_.15s_ease]"
       onClick={onClose}
     >
       <div
         className={`w-full ${width} rounded-2xl border shadow-2xl overflow-hidden animate-[modalIn_.18s_ease] ${
           isDark
-            ? "border-zinc-800 bg-zinc-900 text-zinc-100"
-            : "border-zinc-200 bg-white text-zinc-900"
+            ? "border-ink-800 bg-ink-900 text-ink-100"
+            : "border-ink-200 bg-white text-ink-900"
         }`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -316,6 +321,19 @@ export default function App() {
     if (typeof saved === "boolean") return saved;
     return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
   });
+  // 3D margin view above the grid: your choice is remembered; off by default
+  // on phones, where the grid needs the space.
+  const [show3d, setShow3d] = useState(() => {
+    const saved = loadSettings().show3d;
+    return typeof saved === "boolean" ? saved : window.innerWidth >= 768;
+  });
+  // Per business unit: { logo, terms }; plus whether quotes have a signature area.
+  const [quoteSettings, setQuoteSettings] = useState(() => ({
+    signature: true,
+    units: {},
+    ...loadStored("quoteSettings", {}),
+  }));
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [view, setView] = useState("editor"); // editor | history | settings | guide
   // Section of the guide to open at, e.g. "cost-sheet" from a setup link.
   const [guideSection, setGuideSection] = useState(null);
@@ -388,13 +406,7 @@ export default function App() {
         const auto = await storage.get("autosave", false);
         if (auto && auto.value) {
           const parsed = JSON.parse(auto.value);
-          if (
-            parsed &&
-            (parsed.proposal?.resellerName ||
-              (parsed.rows || []).some((r) => r.tld))
-          ) {
-            setAutosaveBanner(parsed);
-          }
+          if (parsed && hasWork(parsed.proposal, parsed.rows)) setAutosaveBanner(parsed);
         }
       } catch {
         /* nothing to restore */
@@ -450,13 +462,16 @@ export default function App() {
   useEffect(() => {
     storage.set(
       "settings",
-      JSON.stringify({ isDark, thresholds, sheetUrl, sidebarCollapsed }),
+      JSON.stringify({ isDark, thresholds, sheetUrl, sidebarCollapsed, show3d }),
     );
-  }, [isDark, thresholds, sheetUrl, sidebarCollapsed]);
+  }, [isDark, thresholds, sheetUrl, sidebarCollapsed, show3d]);
 
   /* -------------------------------- autosave ----------------------------- */
   useEffect(() => {
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    // Until last session's work is restored or dismissed, a blank quote must
+    // not replace it, or a second reload would lose it.
+    if (autosaveBanner && !hasWork(proposal, rows)) return;
     autosaveTimer.current = setTimeout(async () => {
       try {
         await storage.set(
@@ -476,7 +491,7 @@ export default function App() {
       }
     }, 1500);
     return () => clearTimeout(autosaveTimer.current);
-  }, [proposal, rows]);
+  }, [proposal, rows, autosaveBanner]);
 
   const restoreAutosave = () => {
     const restored = normalizeProposal(autosaveBanner.proposal);
@@ -490,8 +505,9 @@ export default function App() {
 
   /* ------------------------------- TLD rows ------------------------------- */
   // Each TLD is a group of four rows (one per operation) sharing `group`.
-  const addTld = (tld = "") => {
+  const addTld = (tld = "", { focus = true } = {}) => {
     commitRows((r) => [...r, ...newTldRows(tld, costSheet, proposal.currency, proposal.fx)]);
+    if (!focus) return;
     // Focus the new TLD's input once it renders.
     setTimeout(() => {
       const inputs = document.querySelectorAll('input[aria-label="TLD"]');
@@ -1184,10 +1200,59 @@ export default function App() {
     pushToast("Excel file downloaded - client-ready, internal costs excluded");
   };
 
-  const exportPdf = () => {
+  const changeQuoteSettings = async (next) => {
+    setQuoteSettings(next);
+    // storage.set returns null when the browser has no room left.
+    if (!(await storage.set("quoteSettings", JSON.stringify(next))))
+      pushToast("Couldn't keep that change - this browser's storage is full", "error");
+  };
+  const quoteUnit = quoteSettings.units[proposal.company] || {};
+  const quoteRef = draftId.replace("proposal_", "").toUpperCase();
+
+  const exportPdf = async () => {
+    const rows = pivotByTld();
+    if (!rows.length) {
+      pushToast("Set at least one price first", "warn");
+      return;
+    }
+    if (pdfBusy) return;
     warnDuplicates();
-    const safeName = (proposal.resellerName || "Proposal").replace(/\s+/g, "_");
-    printWithTitle(`${proposal.company.replace(/\s+/g, "_")}_${safeName}_Pricing`);
+    // Characters Windows doesn't allow in file names become underscores.
+    const fileName = `${proposal.company} ${proposal.resellerName || "Proposal"} Pricing`
+      .replace(/[\\/:*?"<>|\s]+/g, "_");
+    setPdfBusy(true);
+    try {
+      const [{ buildQuotePdf }, { loadQuoteFonts }] = await Promise.all([
+        import("./lib/quotePdf.js"),
+        import("./lib/quoteFonts.js"),
+      ]);
+      const { doc, unsupported } = buildQuotePdf(
+        {
+          proposal,
+          quoteRef,
+          rows,
+          currency,
+          logo: quoteUnit.logo,
+          terms: quoteUnit.terms,
+          signature: quoteSettings.signature,
+        },
+        await loadQuoteFonts(),
+      );
+      if (unsupported) {
+        pushToast(
+          `The PDF font can't draw ${unsupported.slice(0, 3).join(" ")}, so the print window is opening. Choose Save as PDF.`,
+          "warn",
+        );
+        setTimeout(() => printWithTitle(fileName), 600);
+        return;
+      }
+      await doc.save(`${fileName}.pdf`, { returnPromise: true });
+      pushToast("PDF quote downloaded");
+    } catch (err) {
+      pushToast(`Couldn't make the PDF: ${err?.message || "unknown error"}`, "error");
+    } finally {
+      setPdfBusy(false);
+    }
   };
 
   const handleImport = (e) => {
@@ -1322,7 +1387,7 @@ export default function App() {
     { label: "New proposal", icon: FilePlus2, action: newProposal },
     { label: "Save draft", icon: Save, action: saveDraft },
     { label: "Export to Excel", icon: FileSpreadsheet, action: exportExcel },
-    { label: "Export to PDF", icon: FileText, action: exportPdf },
+    { label: "Download PDF quote", icon: FileText, action: exportPdf },
     { label: "Copy table", icon: Copy, action: copyTable },
     {
       label: "Toggle theme",
@@ -1461,6 +1526,8 @@ export default function App() {
             canUndo={history.past.length > 0}
             canRedo={history.future.length > 0}
             groups={groups}
+            show3d={show3d}
+            setShow3d={setShow3d}
             showFx={needsFx}
             fx={proposal.fx}
             fxStatus={fxStatus}
@@ -1531,6 +1598,9 @@ export default function App() {
             onUnlinkSheet={unlinkSheetFile}
             onCheckSheet={() => refreshLinkedSheet({ prompt: true, force: true })}
             onOpenSetupGuide={() => openGuide("cost-sheet")}
+            quoteSettings={quoteSettings}
+            onQuoteSettings={changeQuoteSettings}
+            pushToast={pushToast}
             sheetUrl={sheetUrl}
             setSheetUrl={setSheetUrl}
           />
@@ -1539,10 +1609,12 @@ export default function App() {
 
       <PrintView
         proposal={proposal}
-        draftId={draftId}
+        quoteRef={quoteRef}
+        logo={quoteUnit.logo}
+        terms={quoteUnit.terms}
+        signature={quoteSettings.signature}
         rows={pivotByTld()}
         currency={currency}
-        tldCount={summary.count}
       />
 
       <Toast
@@ -1577,7 +1649,7 @@ export default function App() {
                   setDupModal(null);
                   pushToast(`Merged into the existing ${dupModal.value} line`);
                 }}
-                className="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:scale-[0.97] transition-all duration-150 text-white text-sm font-medium"
+                className="w-full py-2 rounded-lg bg-brand-600 hover:bg-brand-500 active:scale-[0.97] transition-all duration-150 text-white text-sm font-medium"
               >
                 Merge into existing line
               </button>
@@ -1655,7 +1727,7 @@ export default function App() {
             )}
             <button
               onClick={() => setImportReport(null)}
-              className="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:scale-[0.97] transition-all duration-150 text-white text-sm font-medium"
+              className="w-full py-2 rounded-lg bg-brand-600 hover:bg-brand-500 active:scale-[0.97] transition-all duration-150 text-white text-sm font-medium"
             >
               Got it
             </button>
@@ -1680,7 +1752,7 @@ export default function App() {
               </button>
               <button
                 onClick={confirmModal.onConfirm}
-                className={`px-4 py-2 rounded-lg text-sm font-medium text-white active:scale-[0.97] transition-all duration-150 ${confirmModal.danger ? "bg-red-600 hover:bg-red-500" : "bg-indigo-600 hover:bg-indigo-500"}`}
+                className={`px-4 py-2 rounded-lg text-sm font-medium text-white active:scale-[0.97] transition-all duration-150 ${confirmModal.danger ? "bg-red-600 hover:bg-red-500" : "bg-brand-600 hover:bg-brand-500"}`}
               >
                 {confirmModal.confirmLabel}
               </button>
@@ -1736,7 +1808,7 @@ export default function App() {
                   <button
                     onClick={() => switchBusinessUnit(unit, { convertPrices: true, rates })}
                     disabled={rate === null}
-                    className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-500 active:scale-[0.97] transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none"
+                    className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-500 active:scale-[0.97] transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none"
                   >
                     Convert prices to {to}
                   </button>
@@ -1781,7 +1853,7 @@ export default function App() {
               }}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm ${T.hover}`}
             >
-              <c.icon size={15} className="text-indigo-500" /> {c.label}
+              <c.icon size={15} className="text-brand-500" /> {c.label}
             </button>
           ))}
         </div>

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
@@ -14,6 +14,7 @@ import Field from "./Field.jsx";
 import { LogoMark, SocialLinks } from "./Brand.jsx";
 import { BUSINESS_UNITS } from "../lib/businessUnits.js";
 import { fileLinkSupported } from "../lib/sheetLink.js";
+import { readLogo } from "../lib/logo.js";
 import { fmtDate, fmtDateTime } from "../lib/format.js";
 import { DOMAIN_PMS_FOLDER_URL } from "../lib/links.js";
 
@@ -28,6 +29,97 @@ function Section({ T, title, description, children }) {
       </div>
       <div className={`${T.card} p-5 flex flex-col gap-4 min-w-0`}>{children}</div>
     </section>
+  );
+}
+
+function QuoteSettings({ T, input, initialUnit, settings, onChange, pushToast }) {
+  const [unit, setUnit] = useState(initialUnit);
+  const fileRef = useRef(null);
+  const current = settings.units[unit] || {};
+  const update = (patch) =>
+    onChange({ ...settings, units: { ...settings.units, [unit]: { ...current, ...patch } } });
+
+  const upload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      update({ logo: await readLogo(file) });
+    } catch (err) {
+      pushToast(err.message, "error");
+    }
+  };
+
+  return (
+    <>
+      <Field label="Business unit" T={T}>
+        <select className={input} value={unit} onChange={(e) => setUnit(e.target.value)}>
+          {BUSINESS_UNITS.map((u) => (
+            <option key={u.name} value={u.name}>
+              {u.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <div>
+        <div className={`text-xs font-medium mb-1 ${T.muted}`}>Logo</div>
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Always on white, because that's how it prints. */}
+          <div className={`h-20 w-52 rounded-lg border ${T.border} bg-white flex items-center justify-center p-3`}>
+            {current.logo ? (
+              <img src={current.logo} alt={`${unit} logo`} className="max-h-full max-w-full" />
+            ) : (
+              <span className="text-sm font-semibold text-ink-900 text-center">{unit}</span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => fileRef.current?.click()} className={`${T.btn} text-sm px-3.5 py-2`}>
+              <Upload size={14} /> {current.logo ? "Replace logo" : "Upload logo"}
+            </button>
+            {current.logo && (
+              <button
+                onClick={() => update({ logo: undefined })}
+                className={`text-sm px-3 py-2 rounded-lg ${T.muted} ${T.hover}`}
+              >
+                Remove
+              </button>
+            )}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/svg+xml,image/webp"
+              className="hidden"
+              aria-label="Logo file"
+              onChange={upload}
+            />
+          </div>
+        </div>
+        {!current.logo && (
+          <p className={`mt-1.5 text-xs ${T.muted}`}>Without a logo, quotes show the unit&apos;s name instead.</p>
+        )}
+      </div>
+
+      <Field label="Terms" T={T}>
+        <textarea
+          rows={5}
+          className={input}
+          value={current.terms || ""}
+          onChange={(e) => update({ terms: e.target.value })}
+          placeholder="Paste your approved terms here, such as payment, taxes and price changes. Leave empty to leave the section out."
+        />
+      </Field>
+
+      <label className="flex items-center gap-2 text-sm cursor-pointer">
+        <input
+          type="checkbox"
+          checked={settings.signature}
+          onChange={(e) => onChange({ ...settings, signature: e.target.checked })}
+          className="w-4 h-4 accent-brand-600"
+        />
+        Add a signature area for both sides (all business units)
+      </label>
+    </>
   );
 }
 
@@ -50,6 +142,9 @@ export default function SettingsView({
   sheetUrl,
   setSheetUrl,
   onOpenSetupGuide,
+  quoteSettings,
+  onQuoteSettings,
+  pushToast,
 }) {
   const sheetInputRef = useRef(null);
   const sheetAgeDays = costSheet
@@ -68,7 +163,6 @@ export default function SettingsView({
   return (
     <div className="max-w-5xl">
       <div className="mb-6">
-        <div className={`text-[11px] font-semibold uppercase tracking-wider ${T.faint}`}>Workspace</div>
         <h1 className="font-display font-bold text-2xl">Settings</h1>
         <p className={`text-sm ${T.muted}`}>Saved in this browser only.</p>
       </div>
@@ -116,8 +210,8 @@ export default function SettingsView({
         )}
 
         {!linkedFile && (
-          <div className={`rounded-xl border border-indigo-500/20 ${T.isDark ? "bg-indigo-500/[0.07]" : "bg-indigo-50/70"} p-3 flex flex-wrap items-center gap-3 text-sm`}>
-            <BookOpen size={16} className="text-indigo-500 shrink-0" />
+          <div className={`rounded-xl border border-brand-500/20 ${T.isDark ? "bg-brand-500/[0.07]" : "bg-brand-50/70"} p-3 flex flex-wrap items-center gap-3 text-sm`}>
+            <BookOpen size={16} className="text-brand-500 shrink-0" />
             <span className="flex-1 min-w-[180px]">
               First time? The guide walks you through it click by click (about 5 minutes).
             </span>
@@ -240,6 +334,21 @@ export default function SettingsView({
         </div>
       </Section>
 
+      <Section
+        T={T}
+        title="PDF quote"
+        description="The logo and terms on each business unit's quotes. Saved in this browser, so each teammate adds them once."
+      >
+        <QuoteSettings
+          T={T}
+          input={input}
+          initialUnit={proposal.company}
+          settings={quoteSettings}
+          onChange={onQuoteSettings}
+          pushToast={pushToast}
+        />
+      </Section>
+
       {/* ------------------------------ thresholds ------------------------------ */}
       <Section
         T={T}
@@ -286,16 +395,16 @@ export default function SettingsView({
               onClick={() => setIsDark(dark)}
               aria-pressed={isDark === dark}
               className={`rounded-xl border p-3 text-left transition ${
-                isDark === dark ? "border-indigo-500 ring-4 ring-indigo-500/15" : `${T.border} ${T.hover}`
+                isDark === dark ? "border-brand-500 ring-4 ring-brand-500/15" : `${T.border} ${T.hover}`
               }`}
             >
               <div
                 className={`h-14 rounded-lg mb-2 border ${
-                  dark ? "bg-zinc-900 border-zinc-700" : "bg-zinc-50 border-zinc-200"
+                  dark ? "bg-ink-900 border-ink-700" : "bg-ink-50 border-ink-200"
                 } p-2 flex flex-col gap-1`}
               >
-                <div className={`h-2 w-1/2 rounded ${dark ? "bg-zinc-700" : "bg-zinc-300"}`} />
-                <div className="h-2 w-1/3 rounded bg-indigo-500" />
+                <div className={`h-2 w-1/2 rounded ${dark ? "bg-ink-700" : "bg-ink-300"}`} />
+                <div className="h-2 w-1/3 rounded bg-brand-500" />
               </div>
               <div className="flex items-center gap-1.5 text-sm font-medium">
                 <Icon size={14} /> {label}

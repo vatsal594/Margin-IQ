@@ -78,9 +78,6 @@ export default function HistoryView({
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className={`text-[11px] font-semibold uppercase tracking-wider ${T.faint}`}>
-            Saved work
-          </div>
           <h1 className="font-display font-bold text-2xl">Proposals</h1>
           <p className={`text-sm ${T.muted}`}>
             {totalCount === 0
@@ -147,7 +144,7 @@ export default function HistoryView({
 
       {totalCount === 0 ? (
         <div className={`${T.card} py-16 px-6 text-center`}>
-          <div className="mx-auto w-14 h-14 rounded-2xl bg-linear-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-lg shadow-indigo-600/25">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center">
             <FileText size={24} />
           </div>
           <div className="mt-4 font-display font-bold text-lg">No proposals yet</div>
@@ -163,7 +160,7 @@ export default function HistoryView({
         <div className={`${T.card} py-14 text-center ${T.muted}`}>
           <Search size={22} className="mx-auto mb-2 opacity-60" />
           <div className="text-sm">No proposals match these filters.</div>
-          <button onClick={clearFilters} className="mt-3 text-xs text-indigo-500 hover:underline">
+          <button onClick={clearFilters} className="mt-3 text-xs text-brand-500 hover:underline">
             Clear filters
           </button>
         </div>
@@ -174,7 +171,7 @@ export default function HistoryView({
             return (
               <div
                 key={p.id}
-                className={`${T.card} group flex flex-col animate-rise hover:-translate-y-0.5 hover:shadow-md transition`}
+                className={`${T.card} group flex flex-col animate-rise`}
                 style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
               >
                 <button onClick={() => loadDraft(p)} className="text-left p-5 pb-4 flex-1">
@@ -190,7 +187,7 @@ export default function HistoryView({
                     <span
                       className={`shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full border ${
                         expired
-                          ? "text-zinc-500 border-zinc-500/30 bg-zinc-500/10"
+                          ? "text-ink-500 border-ink-500/30 bg-ink-500/10"
                           : "text-sky-500 border-sky-500/30 bg-sky-500/10"
                       }`}
                     >
@@ -200,19 +197,19 @@ export default function HistoryView({
 
                   <div className={`mt-4 grid grid-cols-3 gap-2 rounded-xl ${T.surfaceAlt} p-3`}>
                     <div>
-                      <div className={`text-[10px] uppercase tracking-wider font-semibold ${T.faint}`}>Profit</div>
+                      <div className={`text-[11px] font-medium ${T.faint}`}>Profit</div>
                       <div className={`text-sm font-bold font-mono-num truncate ${stats.profit < 0 ? "text-red-500" : ""}`}>
                         {fmtMoney(stats.profit, cur.symbol)}
                       </div>
                     </div>
                     <div>
-                      <div className={`text-[10px] uppercase tracking-wider font-semibold ${T.faint}`}>Margin</div>
+                      <div className={`text-[11px] font-medium ${T.faint}`}>Margin</div>
                       <div className={`text-sm font-bold font-mono-num ${marginClass(stats.margin, thresholds)}`}>
                         {stats.margin === null ? "-" : fmtPct(stats.margin)}
                       </div>
                     </div>
                     <div>
-                      <div className={`text-[10px] uppercase tracking-wider font-semibold ${T.faint}`}>TLDs</div>
+                      <div className={`text-[11px] font-medium ${T.faint}`}>TLDs</div>
                       <div className="text-sm font-bold font-mono-num">{stats.tlds}</div>
                     </div>
                   </div>
