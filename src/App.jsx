@@ -24,6 +24,7 @@ import {
   Table2,
   RefreshCw,
   BookOpen,
+  Download,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import {
@@ -40,6 +41,8 @@ import {
 import {
   OPERATIONS,
   DEFAULT_THRESHOLDS,
+  DEFAULT_MIN_MARGIN,
+  isBelowMinimum,
   uid,
   applySheetCost,
   sheetCostIn,
@@ -60,7 +63,17 @@ import {
   migrateCompany,
   unitByName,
 } from "./lib/businessUnits.js";
+import { roundRows } from "./lib/rounding.js";
+import {
+  downloadJson,
+  makeBackup,
+  mergeProposals,
+  mergeQuoteSettings,
+  readBackup,
+} from "./lib/backup.js";
 import EditorView from "./components/EditorView.jsx";
+import MinimumMarginDialog from "./components/MinimumMarginDialog.jsx";
+import RestoreDialog from "./components/RestoreDialog.jsx";
 import AppShell from "./components/AppShell.jsx";
 import HistoryView from "./components/HistoryView.jsx";
 import SettingsView from "./components/SettingsView.jsx";
@@ -241,10 +254,12 @@ function Modal({ open, onClose, children, width = "max-w-md", isDark }) {
   return (
     <div
       className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-ink-950/40 backdrop-blur-sm animate-[fadeIn_.15s_ease]"
+      role="dialog"
+      aria-modal="true"
       onClick={onClose}
     >
       <div
-        className={`w-full ${width} rounded-2xl border shadow-2xl overflow-hidden animate-[modalIn_.18s_ease] ${
+        className={`w-full ${width} max-h-full rounded-2xl border shadow-2xl overflow-y-auto animate-[modalIn_.18s_ease] ${
           isDark
             ? "border-ink-800 bg-ink-900 text-ink-100"
             : "border-ink-200 bg-white text-ink-900"
@@ -374,12 +389,21 @@ export default function App() {
     ...loadSettings().thresholds,
   }));
 
+  // Lowest margin (%) a quote may go out with unless a reason is given.
+  const [minMargin, setMinMargin] = useState(() => {
+    const saved = loadSettings().minMargin;
+    return saved === undefined ? DEFAULT_MIN_MARGIN : saved;
+  });
+  const [lastBackup, setLastBackup] = useState(() => loadSettings().lastBackup || null);
+
   const history = useUndoHistory();
 
   const [toasts, setToasts] = useState([]);
   const [dupModal, setDupModal] = useState(null); // {groupId, existingId, value}
   const [confirmModal, setConfirmModal] = useState(null); // {title, body, onConfirm}
   const [unitSwitch, setUnitSwitch] = useState(null); // {unit, loading, error, rates}
+  const [exportCheck, setExportCheck] = useState(null); // {kind, groupId} waiting on the margin check
+  const [restoring, setRestoring] = useState(null); // a backup file that's been read, not yet applied
   const [importReport, setImportReport] = useState(null); // {imported, skipped: [], warnings: []}
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
@@ -389,6 +413,7 @@ export default function App() {
   const [historyTo, setHistoryTo] = useState("");
   const [unitFilter, setUnitFilter] = useState("");
   const fileInputRef = useRef(null);
+  const backupInputRef = useRef(null);
   const autosaveTimer = useRef(null);
 
   const currency = currencyInfo(proposal.currency);
@@ -462,9 +487,17 @@ export default function App() {
   useEffect(() => {
     storage.set(
       "settings",
-      JSON.stringify({ isDark, thresholds, sheetUrl, sidebarCollapsed, show3d }),
+      JSON.stringify({
+        isDark,
+        thresholds,
+        sheetUrl,
+        sidebarCollapsed,
+        show3d,
+        minMargin,
+        lastBackup,
+      }),
     );
-  }, [isDark, thresholds, sheetUrl, sidebarCollapsed, show3d]);
+  }, [isDark, thresholds, sheetUrl, sidebarCollapsed, show3d, minMargin, lastBackup]);
 
   /* -------------------------------- autosave ----------------------------- */
   useEffect(() => {
@@ -642,6 +675,16 @@ export default function App() {
     }
     commitRows(next);
     pushToast(`Priced ${changed} cell${changed === 1 ? "" : "s"} at ${pct}% margin`);
+  };
+
+  const roundPrices = (style, direction) => {
+    const { rows: next, changed } = roundRows(rows, style, direction);
+    if (changed === 0) {
+      pushToast("Prices already end that way", "warn");
+      return;
+    }
+    commitRows(next);
+    pushToast(`Rounded ${changed} price${changed === 1 ? "" : "s"} - Ctrl+Z to undo`);
   };
 
   const updateRow = (id, field, value) => {
@@ -919,13 +962,14 @@ export default function App() {
     () =>
       rows.map((r) => {
         const c = sheetCostIn(r, costSheet, proposal.currency, proposal.fx);
+        const priced = { ...r, ...calcRow(r, thresholds) };
         return {
-          ...r,
-          ...calcRow(r, thresholds),
+          ...priced,
+          belowMin: isBelowMinimum(priced, minMargin),
           sheet: c && { ...c, matches: c.value !== null },
         };
       }),
-    [rows, thresholds, costSheet, proposal.currency, proposal.fx],
+    [rows, thresholds, minMargin, costSheet, proposal.currency, proposal.fx],
   );
 
   const groups = useMemo(() => groupRows(computed), [computed]);
@@ -982,6 +1026,7 @@ export default function App() {
       blendedPct: totalRevenue > 0 ? (totalMargin / totalRevenue) * 100 : 0,
       lowestPct: withPrice.length ? Math.min(...withPrice.map((r) => r.marginPct)) : 0,
       negativeCount: counts.loss,
+      belowMinCount: withPrice.filter((r) => r.belowMin).length,
     };
   }, [computed]);
 
@@ -1055,23 +1100,98 @@ export default function App() {
       data: { proposal, rows },
     };
     const next = [entry, ...proposals.filter((p) => p.id !== draftId)];
+    // storage.set returns null when the browser is out of room or blocks it.
+    if (!(await storage.set("proposals", JSON.stringify(next)))) {
+      pushToast(
+        "Not saved - this browser's storage is full. Back up in Settings, then delete some old proposals.",
+        "error",
+      );
+      return;
+    }
     setProposals(next);
+    pushToast("Draft saved");
+  };
+
+  /* ---------------------------- backup and restore ---------------------------- */
+  const backupName = (kind) => `Margin-IQ-${kind}-${new Date().toISOString().slice(0, 10)}.json`;
+
+  const downloadBackup = () => {
+    downloadJson(
+      makeBackup({ proposals, quoteSettings, thresholds, minMargin }),
+      backupName("backup"),
+    );
+    setLastBackup(new Date().toISOString());
+    const unsaved = saveState.dirty && hasWork(proposal, rows);
+    pushToast(
+      `Backed up ${proposals.length} proposal${proposals.length === 1 ? "" : "s"} and your setup` +
+        (unsaved ? ". The open proposal has unsaved changes, which aren't in it." : ""),
+      unsaved ? "warn" : "success",
+    );
+  };
+
+  const downloadSetup = () => {
+    downloadJson(makeBackup({ quoteSettings, thresholds, minMargin }), backupName("team-setup"));
+    pushToast("Team setup downloaded - no clients, prices or costs in it");
+  };
+
+  const openBackup = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
     try {
-      await storage.set("proposals", JSON.stringify(next), false);
-      pushToast("Draft saved");
-    } catch {
-      pushToast("Couldn't save - storage is unavailable right now", "error");
+      setRestoring(await readBackup(file));
+    } catch (err) {
+      pushToast(err.message, "error");
     }
   };
 
-  const loadDraft = (entry) => {
+  const applyBackup = async ({ withSetup }) => {
+    const { merged, added, updated } = mergeProposals(proposals, restoring.proposals);
+    const setup = withSetup ? restoring.setup : null;
+    const quote =
+      setup?.quoteSettings && mergeQuoteSettings(quoteSettings, setup.quoteSettings);
+
+    // All or nothing: if either part doesn't fit, put back what was there.
+    const saved =
+      (!quote || (await storage.set("quoteSettings", JSON.stringify(quote)))) &&
+      (added + updated === 0 || (await storage.set("proposals", JSON.stringify(merged))));
+    if (!saved) {
+      if (quote) await storage.set("quoteSettings", JSON.stringify(quoteSettings));
+      pushToast(
+        "Nothing was restored - this browser's storage is full. Delete some old proposals first.",
+        "error",
+      );
+      return;
+    }
+
+    if (added + updated > 0) {
+      setProposals(merged);
+      // Keep the open proposal in step, unless it has edits of its own.
+      const open = merged.find((p) => p.id === draftId);
+      if (open && open !== savedEntry && !saveState.dirty) loadDraft(open, { stay: true });
+    }
+    if (quote) setQuoteSettings(quote);
+    if (setup?.thresholds) setThresholds(setup.thresholds);
+    if (setup && setup.minMargin !== undefined) setMinMargin(setup.minMargin);
+    setRestoring(null);
+    pushToast(
+      [
+        added + updated > 0 && `Restored ${added + updated} proposal${added + updated === 1 ? "" : "s"}`,
+        setup && "Setup updated",
+      ]
+        .filter(Boolean)
+        .join(". "),
+    );
+  };
+
+  const loadDraft = (entry, { stay = false } = {}) => {
     const loaded = normalizeProposal(entry.data.proposal);
     setProposal(loaded);
     setRows(ensureGroups(entry.data.rows, costSheet, loaded.currency, loaded.fx));
     setDraftId(entry.id);
     resetHistory();
     setLoadToken((n) => n + 1);
-    setView("editor");
+    if (!stay) setView("editor");
   };
 
   const cloneDraft = (entry) => {
@@ -1080,6 +1200,7 @@ export default function App() {
     // buffer) instead of the original proposal's.
     const cloned = {
       ...source,
+      marginReason: undefined,
       startDate: new Date().toISOString().slice(0, 10),
       endDate: "",
       fx: { ...defaultFx(), bufferPct: source.fx.bufferPct },
@@ -1107,13 +1228,12 @@ export default function App() {
       danger: true,
       onConfirm: async () => {
         const next = proposals.filter((p) => p.id !== id);
-        setProposals(next);
-        try {
-          await storage.set("proposals", JSON.stringify(next), false);
-        } catch {
-          pushToast("Couldn't update saved history", "error");
-        }
         setConfirmModal(null);
+        if (!(await storage.set("proposals", JSON.stringify(next)))) {
+          pushToast("Couldn't delete it - this browser is blocking storage", "error");
+          return;
+        }
+        setProposals(next);
         pushToast("Proposal deleted");
       },
     });
@@ -1126,6 +1246,56 @@ export default function App() {
         "warn",
       );
     }
+  };
+
+  /* ---------------------------- minimum margin ---------------------------- */
+  const belowMinimum = (groupId) =>
+    computed.filter((r) => r.belowMin && (!groupId || r.group === groupId));
+
+  // The exact prices a reason was given for; change one and it's asked again.
+  const pricesKey = (list) =>
+    list
+      .map((r) => `${r.tld.trim().toLowerCase()} ${r.operation} ${r.price} ${r.cost}`)
+      .sort()
+      .join("|");
+  const reasonCovers = (list) => {
+    const agreed = new Set((proposal.marginReason?.prices || "").split("|"));
+    return list.every((r) => agreed.has(pricesKey([r])));
+  };
+
+  const EXPORTS = {
+    pdf: { label: "Download PDF", run: () => exportPdf() },
+    excel: { label: "Download Excel", run: () => exportExcel() },
+    table: { label: "Copy", run: () => copyTable() },
+    row: { label: "Copy", run: (groupId) => copyGroup(groupId) },
+  };
+  const requestExport = (kind, groupId = null) => {
+    const below = belowMinimum(groupId);
+    if (below.length && !reasonCovers(below)) setExportCheck({ kind, groupId });
+    else EXPORTS[kind].run(groupId);
+  };
+  const continueExport = (reason) => {
+    const { kind, groupId } = exportCheck;
+    setProposal((p) => ({
+      ...p,
+      marginReason: {
+        reason,
+        minMargin,
+        by: p.preparedBy?.trim() || "",
+        at: new Date().toISOString(),
+        prices: pricesKey(belowMinimum(groupId)),
+      },
+    }));
+    setExportCheck(null);
+    EXPORTS[kind].run(groupId);
+  };
+  const raiseToMinimum = () => {
+    const ids = new Set(belowMinimum(exportCheck.groupId).map((r) => r.id));
+    commitRows((list) =>
+      list.map((r) => (ids.has(r.id) ? { ...r, price: String(priceForMargin(r.cost, minMargin)) } : r)),
+    );
+    setExportCheck(null);
+    pushToast(`Raised ${ids.size} price${ids.size === 1 ? "" : "s"} to ${minMargin}% - check them, then export`);
   };
 
   const copyTable = async () => {
@@ -1386,9 +1556,10 @@ export default function App() {
   const paletteCommands = [
     { label: "New proposal", icon: FilePlus2, action: newProposal },
     { label: "Save draft", icon: Save, action: saveDraft },
-    { label: "Export to Excel", icon: FileSpreadsheet, action: exportExcel },
-    { label: "Download PDF quote", icon: FileText, action: exportPdf },
-    { label: "Copy table", icon: Copy, action: copyTable },
+    { label: "Export to Excel", icon: FileSpreadsheet, action: () => requestExport("excel") },
+    { label: "Download PDF quote", icon: FileText, action: () => requestExport("pdf") },
+    { label: "Copy table", icon: Copy, action: () => requestExport("table") },
+    { label: "Back up everything", icon: Download, action: downloadBackup },
     {
       label: "Toggle theme",
       icon: isDark ? Sun : Moon,
@@ -1518,9 +1689,9 @@ export default function App() {
             saveState={saveState}
             onSave={saveDraft}
             onNew={newProposal}
-            onExportPdf={exportPdf}
-            onExportExcel={exportExcel}
-            onCopyTable={copyTable}
+            onExportPdf={() => requestExport("pdf")}
+            onExportExcel={() => requestExport("excel")}
+            onCopyTable={() => requestExport("table")}
             undo={undo}
             redo={redo}
             canUndo={history.past.length > 0}
@@ -1545,6 +1716,14 @@ export default function App() {
             onImport={handleImport}
             onFillFromSheet={fillFromSheet}
             onBulkMargin={applyBulkMargin}
+            rows={rows}
+            onRoundPrices={roundPrices}
+            minMargin={minMargin}
+            marginReason={
+              summary.belowMinCount > 0 && reasonCovers(belowMinimum())
+                ? proposal.marginReason.reason
+                : ""
+            }
             onAddTld={addTld}
             onTldChange={changeGroupTld}
             onTldBlur={checkGroupDuplicate}
@@ -1553,7 +1732,7 @@ export default function App() {
             onUseSheetCost={takeSheetCost}
             onToggleStar={toggleGroupStar}
             onMove={moveGroup}
-            onCopyGroup={copyGroup}
+            onCopyGroup={(groupId) => requestExport("row", groupId)}
             onDeleteGroup={deleteGroup}
           />
         )}
@@ -1575,6 +1754,9 @@ export default function App() {
             loadDraft={loadDraft}
             cloneDraft={cloneDraft}
             deleteDraft={deleteDraft}
+            lastBackup={lastBackup}
+            onBackup={downloadBackup}
+            onRestore={() => backupInputRef.current?.click()}
           />
         )}
         {view === "guide" && (
@@ -1588,6 +1770,13 @@ export default function App() {
             onBusinessUnitChange={changeBusinessUnit}
             thresholds={thresholds}
             setThresholds={setThresholds}
+            minMargin={minMargin}
+            setMinMargin={setMinMargin}
+            proposalCount={proposals.length}
+            lastBackup={lastBackup}
+            onBackup={downloadBackup}
+            onShareSetup={downloadSetup}
+            onRestore={() => backupInputRef.current?.click()}
             isDark={isDark}
             setIsDark={setIsDark}
             costSheet={costSheet}
@@ -1622,6 +1811,50 @@ export default function App() {
         isDark={isDark}
         onDismiss={(id) => setToasts((t) => t.filter((x) => x.id !== id))}
       />
+
+      <input
+        ref={backupInputRef}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        aria-label="Backup file"
+        onChange={openBackup}
+      />
+      <Modal open={!!restoring} onClose={() => setRestoring(null)} isDark={isDark}>
+        {restoring && (
+          <RestoreDialog
+            T={T}
+            backup={restoring}
+            preview={mergeProposals(proposals, restoring.proposals)}
+            onRestore={applyBackup}
+            onCancel={() => setRestoring(null)}
+          />
+        )}
+      </Modal>
+
+      <Modal open={!!exportCheck} onClose={() => setExportCheck(null)} isDark={isDark} width="max-w-lg">
+        {exportCheck && (
+          <MinimumMarginDialog
+            T={T}
+            rows={belowMinimum(exportCheck.groupId)}
+            uncosted={
+              computed.filter(
+                (r) =>
+                  r.tld.trim() &&
+                  r.status !== "empty" &&
+                  !(parseFloat(r.cost) > 0) &&
+                  (!exportCheck.groupId || r.group === exportCheck.groupId),
+              ).length
+            }
+            minMargin={minMargin}
+            currency={currency}
+            actionLabel={EXPORTS[exportCheck.kind].label}
+            onRaise={raiseToMinimum}
+            onContinue={continueExport}
+            onCancel={() => setExportCheck(null)}
+          />
+        )}
+      </Modal>
 
       {/* -------------------------------- duplicate modal -------------------------------- */}
       <Modal

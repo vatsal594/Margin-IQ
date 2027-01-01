@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import {
+  AlertTriangle,
+  Coins,
   ArrowDown,
   ArrowUp,
   Copy,
@@ -13,6 +15,7 @@ import {
   Upload,
 } from "lucide-react";
 import { HEALTH, OPERATIONS, parseMarginInput, priceForMargin } from "../lib/pricing.js";
+import { roundRows, roundingStyles } from "../lib/rounding.js";
 import { fmtMoney, fmtPct } from "../lib/format.js";
 import { useOutsideClose } from "../lib/useOutsideClose.js";
 import { fmtSource } from "../lib/fx.js";
@@ -95,6 +98,98 @@ function BulkMarginButton({ T, onApply }) {
             className="w-full py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-sm font-medium"
           >
             Apply
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Moves every price to a tidy ending, showing the effect before applying. */
+function RoundButton({ T, rows, currency, onApply }) {
+  const [open, setOpen] = useState(false);
+  const [styleId, setStyleId] = useState(null);
+  const [direction, setDirection] = useState("up");
+  const ref = useRef(null);
+  useOutsideClose(ref, open, () => setOpen(false));
+  const styles = roundingStyles(currency.code);
+  const style = styles.find((s) => s.id === styleId) || styles[0];
+  const result = open ? roundRows(rows, style, direction) : null;
+  const first = result?.rows.findIndex((r, i) => r !== rows[i]);
+  const profit = result?.rows.reduce(
+    (sum, r, i) => (r === rows[i] ? sum : sum + parseFloat(r.price) - parseFloat(rows[i].price)),
+    0,
+  );
+
+  return (
+    <div className="sm:relative" ref={ref}>
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className={`${T.btn} text-xs px-3 py-1.5`}
+        aria-expanded={open}
+      >
+        <Coins size={13} /> Round
+      </button>
+      {open && (
+        <div
+          className={`absolute left-0 right-0 sm:left-auto z-30 mt-2 sm:w-64 ${T.menu} p-3 flex flex-col gap-3 animate-rise`}
+        >
+          <div className="text-xs font-medium">Round every price</div>
+          <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Price ending">
+            {styles.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => setStyleId(s.id)}
+                aria-pressed={s === style}
+                className={`rounded-lg border px-2 py-1.5 text-xs font-medium ${
+                  s === style ? "border-brand-500 bg-brand-500/10" : `${T.border} ${T.hover}`
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-col gap-1 text-xs">
+            {[
+              ["up", "Always up, so margins never drop"],
+              ["nearest", "Closest, up or down"],
+            ].map(([value, label]) => (
+              <label key={value} className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="round-direction"
+                  checked={direction === value}
+                  onChange={() => setDirection(value)}
+                  className="accent-brand-600"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          <p className={`text-xs ${T.muted}`}>
+            {result.changed === 0 ? (
+              "No prices to change."
+            ) : (
+              <>
+                Changes {result.changed} price{result.changed === 1 ? "" : "s"}, for example{" "}
+                <span className="font-mono-num">
+                  {fmtMoney(rows[first].price, currency.symbol)} to{" "}
+                  {fmtMoney(result.rows[first].price, currency.symbol)}
+                </span>
+                . Profit {profit < 0 ? "down" : "up"}{" "}
+                <span className="font-mono-num">{fmtMoney(Math.abs(profit), currency.symbol)}</span>.
+              </>
+            )}
+          </p>
+          <button
+            onClick={() => {
+              onApply(style, direction);
+              setOpen(false);
+            }}
+            disabled={result.changed === 0}
+            className={`${T.btnPrimary} justify-center w-full py-1.5 text-sm disabled:opacity-50 disabled:pointer-events-none`}
+          >
+            Round prices
           </button>
         </div>
       )}
@@ -219,8 +314,11 @@ function OpCell({ T, row, op, currency, onCellChange, onPriceCommit, onUseSheetC
         {row.status !== "empty" && (
           <span
             className={`ml-auto font-semibold font-mono-num whitespace-nowrap ${T.isDark ? health.textOnDark : health.text}`}
-            title={`${health.label}: ${fmtMoney(row.margin, currency.symbol)} profit`}
+            title={`${health.label}: ${fmtMoney(row.margin, currency.symbol)} profit${row.belowMin ? ". Under your minimum margin" : ""}`}
           >
+            {row.belowMin && (
+              <AlertTriangle size={11} className="inline-block mr-1 -mt-0.5" aria-label="Under your minimum margin" />
+            )}
             {fmtPct(row.marginPct)}
           </span>
         )}
@@ -272,6 +370,8 @@ export default function PricingGrid(props) {
     onCopyTable,
     onFillFromSheet,
     onBulkMargin,
+    rows,
+    onRoundPrices,
     onAddTld,
     onTldChange,
     onTldBlur,
@@ -318,7 +418,7 @@ export default function PricingGrid(props) {
             the quote.
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="relative flex items-center gap-2 flex-wrap">
           <button
             onClick={() => fileInputRef.current?.click()}
             className={`${T.btn} text-xs px-3 py-1.5`}
@@ -342,6 +442,7 @@ export default function PricingGrid(props) {
             </button>
           )}
           <BulkMarginButton T={T} onApply={onBulkMargin} />
+          <RoundButton T={T} rows={rows} currency={currency} onApply={onRoundPrices} />
           <button
             onClick={onCopyTable}
             className={`${T.btn} hidden sm:inline-flex text-xs px-3 py-1.5`}

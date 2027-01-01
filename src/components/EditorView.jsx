@@ -407,6 +407,8 @@ export default function EditorView(props) {
         show3d={show3d}
         setShow3d={setShow3d}
         onAddTld={props.onAddTld}
+        minMargin={props.minMargin}
+        marginReason={props.marginReason}
       />
       <PricingGrid {...props} />
       <SummaryBar T={T} summary={summary} currency={currency} thresholds={thresholds} />

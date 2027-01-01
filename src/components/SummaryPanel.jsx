@@ -121,6 +121,8 @@ export function SummaryPanel({
   show3d,
   setShow3d,
   onAddTld,
+  minMargin,
+  marginReason,
 }) {
   const [enlarged, setEnlarged] = useState(false);
   const showUsd = currency.code !== "USD" && usdRate > 0;
@@ -243,12 +245,19 @@ export function SummaryPanel({
         </div>
       )}
 
-      {(summary.negativeCount > 0 || summary.duplicates.length > 0) && (
+      {(summary.negativeCount > 0 || summary.belowMinCount > 0 || summary.duplicates.length > 0) && (
         <div className="flex flex-wrap gap-2">
           {summary.negativeCount > 0 && (
             <div className="rounded-lg border border-red-500/30 bg-red-500/10 text-red-500 text-xs px-3 py-1.5 flex items-center gap-1.5">
               <AlertTriangle size={13} /> {summary.negativeCount} price
               {summary.negativeCount > 1 ? "s" : ""} below cost
+            </div>
+          )}
+          {summary.belowMinCount > 0 && (
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-500 text-xs px-3 py-1.5 flex items-center gap-1.5">
+              <AlertTriangle size={13} className="shrink-0" /> {summary.belowMinCount} price
+              {summary.belowMinCount > 1 ? "s" : ""} under your {minMargin}% minimum.
+              {marginReason && ` Reason given: ${marginReason}`}
             </div>
           )}
           {summary.duplicates.length > 0 && (

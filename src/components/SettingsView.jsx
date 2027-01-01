@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  Download,
   ExternalLink,
   Link2,
   Moon,
@@ -15,6 +16,7 @@ import { LogoMark, SocialLinks } from "./Brand.jsx";
 import { BUSINESS_UNITS } from "../lib/businessUnits.js";
 import { fileLinkSupported } from "../lib/sheetLink.js";
 import { readLogo } from "../lib/logo.js";
+import { DEFAULT_MIN_MARGIN } from "../lib/pricing.js";
 import { fmtDate, fmtDateTime } from "../lib/format.js";
 import { DOMAIN_PMS_FOLDER_URL } from "../lib/links.js";
 
@@ -130,6 +132,13 @@ export default function SettingsView({
   onBusinessUnitChange,
   thresholds,
   setThresholds,
+  minMargin,
+  setMinMargin,
+  proposalCount,
+  lastBackup,
+  onBackup,
+  onShareSetup,
+  onRestore,
   isDark,
   setIsDark,
   costSheet,
@@ -337,7 +346,7 @@ export default function SettingsView({
       <Section
         T={T}
         title="PDF quote"
-        description="The logo and terms on each business unit's quotes. Saved in this browser, so each teammate adds them once."
+        description="The logo and terms on each business unit's quotes. Saved in this browser. Share them with teammates using Download team setup, under Backup."
       >
         <QuoteSettings
           T={T}
@@ -347,6 +356,71 @@ export default function SettingsView({
           onChange={onQuoteSettings}
           pushToast={pushToast}
         />
+      </Section>
+
+      <Section
+        T={T}
+        title="Backup"
+        description="Everything here is saved in this browser only. Clearing the browser or changing computers loses it, unless you have a backup."
+      >
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <button onClick={onBackup} className={`${T.btnPrimary} text-sm px-3.5 py-2`}>
+            <Download size={14} /> Back up everything
+          </button>
+          <p className={`text-sm ${T.muted} flex-1 min-w-[220px]`}>
+            {proposalCount} saved proposal{proposalCount === 1 ? "" : "s"}, logos, terms and margin rules.
+            {" "}Last backup: {lastBackup ? fmtDate(lastBackup) : "never"}.
+          </p>
+        </div>
+        <p className={`text-xs ${T.muted}`}>
+          The file contains clients, prices and costs, so keep it inside the company, for example in your
+          OneDrive. It doesn&apos;t include the registry cost sheet.
+        </p>
+        <div className={`border-t ${T.border} pt-4 flex flex-wrap items-center gap-2`}>
+          <button onClick={onRestore} className={`${T.btn} text-sm px-3.5 py-2`}>
+            <Upload size={14} /> Restore from a file
+          </button>
+          <button onClick={onShareSetup} className={`${T.btn} text-sm px-3.5 py-2`}>
+            <Download size={14} /> Download team setup
+          </button>
+        </div>
+        <p className={`text-xs ${T.muted}`}>
+          Team setup has only logos, terms and margin rules. Send it to a teammate, and they open it with
+          Restore from a file.
+        </p>
+      </Section>
+
+      <Section
+        T={T}
+        title="Minimum margin"
+        description="A quote with a price under this can't be exported until you raise the price or give a reason."
+      >
+        <label className="flex items-center gap-2 text-sm cursor-pointer">
+          <input
+            type="checkbox"
+            checked={minMargin !== null}
+            onChange={(e) => setMinMargin(e.target.checked ? DEFAULT_MIN_MARGIN : null)}
+            className="w-4 h-4 accent-brand-600"
+          />
+          Check margins before a quote goes out
+        </label>
+        {minMargin !== null && (
+          <div className="w-40">
+            <Field label="Minimum margin (%)" T={T}>
+              <input
+                type="number"
+                min="0"
+                max="99"
+                step="0.5"
+                className={`${input} font-mono-num`}
+                value={minMargin}
+                onChange={(e) =>
+                  setMinMargin(Math.min(99, Math.max(0, parseFloat(e.target.value) || 0)))
+                }
+              />
+            </Field>
+          </div>
+        )}
       </Section>
 
       {/* ------------------------------ thresholds ------------------------------ */}
